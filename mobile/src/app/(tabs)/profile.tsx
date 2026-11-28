@@ -24,7 +24,16 @@ import { loadLocalPhoto, saveLocalPhoto } from '../../data/publishClient';
 import { pickProfilePhoto } from '../../data/pickPhoto';
 import type { BioPhoto } from '../../data/photo';
 import { draftFromProfile, FIELD_ORDER, profileFromDraft, validateDraft, type ProfileDraft } from '../../data/profileDraft';
-import { dominantSideDisplay, GENDER_LABEL, leagueNameList, positionSlash, programMatchesAthlete, SPORT_LABEL } from '../../data/sports';
+import {
+  dominantSideDisplay,
+  GENDER_LABEL,
+  leagueNameList,
+  positionSlash,
+  programMatchesAthlete,
+  sideStatLabel,
+  sportChoiceLabel,
+  yearsStatLabel,
+} from '../../data/sports';
 import { CAMPUS_LIFE_LABEL, LEVEL_LABEL, SPORTS, type HonorsProfile, type Sport } from '../../data/types';
 import { stateName } from '../../data/regions';
 import { useAppState } from '../../state/AppState';
@@ -177,7 +186,7 @@ export default function ProfileScreen() {
           <View style={styles.headerCopy}>
             <AppText variant="title">{profile.name}</AppText>
             <AppText variant="body">
-              {SPORT_LABEL[profile.sport]} · {positionSlash(profile.positions, profile.primaryPosition)}
+              {sportChoiceLabel(profile.sport)} · {positionSlash(profile.positions, profile.primaryPosition)}
             </AppText>
             <AppText variant="headline">Class of {profile.gradYear}</AppText>
             {photo ? (
@@ -224,9 +233,16 @@ export default function ProfileScreen() {
               rows={[
                 { label: 'Height', value: profile.stats.height },
                 { label: 'Jersey', value: profile.stats.jerseyNumber == null ? '' : `#${profile.stats.jerseyNumber}` },
-                { label: 'Foot', value: side || '' },
+                { label: sideStatLabel(profile.sport), value: side || '' },
+                ...(profile.sport === 'flag-football'
+                  ? [
+                      { label: '40', value: profile.stats.fortyYard == null ? '' : String(profile.stats.fortyYard) },
+                      { label: 'Shuttle', value: profile.stats.shuttle == null ? '' : String(profile.stats.shuttle) },
+                      { label: 'Vertical', value: profile.stats.vertical == null ? '' : `${profile.stats.vertical}"` },
+                    ]
+                  : []),
                 {
-                  label: 'Years at this level',
+                  label: yearsStatLabel(profile.sport),
                   value: `${profile.stats.yearsAtLevel} ${profile.stats.yearsAtLevel === 1 ? 'year' : 'years'}`,
                 },
                 { label: 'Positions', value: positionSlash(profile.positions, profile.primaryPosition) },
@@ -246,7 +262,7 @@ export default function ProfileScreen() {
               title="Club and high school"
               rows={[
                 { label: 'Club', value: profile.clubTeam },
-                { label: 'Leagues', value: leagueNameList(profile.leagues) },
+                { label: 'Leagues', value: leagueNameList(profile.leagues, profile.otherLeague ?? '') },
                 { label: 'From', value: stateName(profile.homeState) },
                 { label: 'Club coach', value: contactSummary(profile.stats.clubCoach) },
                 { label: 'High school coach', value: contactSummary(profile.stats.highSchoolCoach) },
