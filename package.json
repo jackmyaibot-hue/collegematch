@@ -1,7 +1,7 @@
 {
   "name": "collegematch",
   "private": true,
-  "description": "CollegeMatch — a free mobile app for high school girls' soccer players to find college programs.",
+  "description": "CollegeMatch — a free mobile app for high school athletes to find women's soccer, flag football, and lacrosse programs.",
   "scripts": {
     "start": "npm --prefix mobile start",
     "web": "npm --prefix mobile run web",

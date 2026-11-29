@@ -147,7 +147,7 @@ function readGender(raw: object, hadField: boolean): AthleteGender | null {
 }
 
 function readPositions(value: unknown, sport: Sport): Position[] {
-  const fallback: Position = sport === 'flag-football' ? 'ATH' : 'CB';
+  const fallback: Position = sport === 'flag-football' ? 'ATH' : sport === 'lacrosse' ? 'MID' : 'CB';
   if (!Array.isArray(value)) return [fallback];
   const mapped = value.map((item) => (item === 'FB' ? 'OB' : item));
   const positions = mapped.filter(

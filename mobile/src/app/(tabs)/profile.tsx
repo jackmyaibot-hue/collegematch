@@ -100,7 +100,7 @@ export default function ProfileScreen() {
             <AppText variant="headline">
               #{profile.stats.jerseyNumber ?? '—'} · {profile.stats.yearsAtLevel}{' '}
               {profile.stats.yearsAtLevel === 1 ? 'year' : 'years'}{' '}
-              {profile.sport === 'flag-football' ? 'playing' : 'at this level'}
+              {profile.sport === 'flag-football' || profile.sport === 'lacrosse' ? 'playing' : 'at this level'}
             </AppText>
           </View>
         ) : null}
@@ -146,6 +146,9 @@ export default function ProfileScreen() {
             <Row label="Positions" value={positionSlash(profile.positions, profile.primaryPosition)} />
             <Row label={sideStatLabel(profile.sport)} value={dominantSideDisplay(profile.sport, profile.stats.dominantSide) || 'Not added'} />
             <Row label="Jersey" value={profile.stats.jerseyNumber == null ? 'Not added' : `#${profile.stats.jerseyNumber}`} />
+            {profile.sport === 'lacrosse' ? (
+              <Row label="40" value={profile.stats.fortyYard == null ? 'Not added' : String(profile.stats.fortyYard)} />
+            ) : null}
             {profile.sport === 'flag-football' ? (
               <>
                 <Row label="40" value={profile.stats.fortyYard == null ? 'Not added' : String(profile.stats.fortyYard)} />
