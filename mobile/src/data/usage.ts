@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { cameFromBio } from './source';
-import type { LevelPref, Sport } from './types';
+import type { AthleteGender, LevelPref, ProgramSide, Sport } from './types';
 
 const STORAGE_KEY = 'collegematch.usage.v1';
 const NOTIFY_KEY = 'collegematch.notify.v1';
@@ -45,13 +45,23 @@ function endpoint(): string {
 }
 
 /** Fire-and-forget. The server stores counts, not this payload's unused fields. */
-export function trackUsage(name: UsageName, extra?: { sport?: Sport; levels?: (LevelPref | 'open')[] }): void {
+export function trackUsage(
+  name: UsageName,
+  extra?: { sport?: Sport; levels?: (LevelPref | 'open')[]; gender?: AthleteGender | null; side?: ProgramSide | null },
+): void {
   void (async () => {
     const usage = await storedUsage();
     await fetch(endpoint(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: usage.id, name, sport: extra?.sport, levels: extra?.levels }),
+      body: JSON.stringify({
+        id: usage.id,
+        name,
+        sport: extra?.sport,
+        levels: extra?.levels,
+        gender: extra?.gender ?? undefined,
+        side: extra?.side ?? undefined,
+      }),
     });
   })().catch(() => undefined);
 }
@@ -83,13 +93,18 @@ export function trackNotify(sport: Sport): void {
 }
 
 /** Counts the first completed profile on this install. Later edits do not count again. */
-export function trackProfileCompleted(sport: Sport, levels: (LevelPref | 'open')[]): void {
+export function trackProfileCompleted(
+  sport: Sport,
+  levels: (LevelPref | 'open')[],
+  gender?: AthleteGender | null,
+  side?: ProgramSide | null,
+): void {
   void (async () => {
     const usage = await storedUsage();
     if (usage.profileCounted) return;
     usage.profileCounted = true;
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(usage));
-    trackUsage('profile', { sport, levels });
+    trackUsage('profile', { sport, levels, gender, side: sport === 'lacrosse' ? side : null });
     if (await cameFromBio()) trackUsage('bio_signup');
   })().catch(() => undefined);
 }

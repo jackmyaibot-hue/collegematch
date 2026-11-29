@@ -60,6 +60,14 @@ python3 scripts/collect_womens_lacrosse.py
 
 The NCAA directory returned 403 from this network, so the school index is the 2026 season list checked against the NCAA's July 29, 2026 sponsorship projection (133 / 114 / 274). NAIA names start from the NAIA lacrosse program list. Each athletics page is fetched again before a school is kept. The report is `scripts/data/lacrosse-report.json`.
 
+Men's lacrosse is the same sport with a Women's or Men's choice. Men's programs live in `mobile/src/data/real/mens-lacrosse-programs.json`. MCLA club teams are not included. Positions add faceoff specialist (FOGO) and LSM. Club options are High School, Club / Travel, Under Armour All-America, PrimeTime Lacrosse, Adrenaline Lacrosse, and Other. A circuit named Sticks & Stones was not added because that name is not a published national boys' circuit.
+
+```bash
+python3 scripts/collect_mens_lacrosse.py
+```
+
+The report is `scripts/data/mens-lacrosse-report.json`.
+
 ## Sample data
 
 A fictional catalog is still in `mobile/src/data/samplePrograms.ts` (40 programs) plus two sponsor placeholders in `mobile/src/data/sponsored.ts`. Those schools, coaches, costs, and camps are made up. Coach emails use `example.com`. Instagram handles start with `cm`. Load them with:

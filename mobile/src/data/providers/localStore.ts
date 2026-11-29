@@ -169,6 +169,14 @@ function normalizeProfile(raw: PlayerProfile & { league?: string; intendedMajor?
   return {
     ...raw,
     sport,
+    sportSide:
+      raw.sportSide === 'men' || raw.sportSide === 'women'
+        ? raw.sportSide
+        : sport === 'lacrosse'
+          ? readGender(raw, 'gender' in raw) === 'male'
+            ? 'men'
+            : 'women'
+          : null,
     gender: readGender(raw, 'gender' in raw),
     birthdate: isIsoDate(raw.birthdate) ? raw.birthdate : '2010-06-15',
     leagues: leagues.length > 0 ? leagues : sport === 'soccer' ? ['other'] : [],

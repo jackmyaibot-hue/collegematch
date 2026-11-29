@@ -69,7 +69,7 @@ export function IdentityFields({
       <FieldAnchor name="sport" invalid={Boolean(errors.sport)}>
       <AppText variant="label">Your sport</AppText>
       <AppText variant="caption" style={styles.help}>
-        Women's soccer, women's flag football, and women's lacrosse are ready. Pick the one you play.
+        Soccer, flag football, and lacrosse are ready. For lacrosse, pick women's or men's.
       </AppText>
       <View style={styles.sportGrid}>
         {choices.map((sport) => {
@@ -86,6 +86,7 @@ export function IdentityFields({
                     ? { sport: sport.id }
                     : {
                         sport: sport.id,
+                        sportSide: sport.id === 'lacrosse' ? (draft.gender === 'male' ? 'men' : draft.gender === 'female' ? 'women' : null) : null,
                         positions: [],
                         primaryPosition: null,
                         leagues: [],
@@ -109,6 +110,34 @@ export function IdentityFields({
           );
         })}
       </View>
+      {draft.sport === 'lacrosse' ? (
+        <FieldAnchor name="sportSide" invalid={Boolean(errors.sportSide)}>
+          <AppText variant="label">Women's or men's</AppText>
+          <AppText variant="caption" style={styles.help}>
+            Same sport, two decks. Pick the one you play.
+          </AppText>
+          <Wrap>
+            {(['women', 'men'] as const).map((side) => (
+              <Chip
+                key={side}
+                label={side === 'women' ? "Women's" : "Men's"}
+                selected={draft.sportSide === side}
+                onPress={() => {
+                  if (draft.sportSide === side) return;
+                  onChange({
+                    sportSide: side,
+                    positions: [],
+                    primaryPosition: null,
+                    leagues: [],
+                    otherLeague: '',
+                  });
+                }}
+              />
+            ))}
+          </Wrap>
+          {errors.sportSide ? <Error text={errors.sportSide} /> : null}
+        </FieldAnchor>
+      ) : null}
       <AppText variant="label" style={styles.soonLabel}>
         Coming soon
       </AppText>
@@ -227,7 +256,7 @@ export function SoccerFields({
   onChange: (patch: Partial<ProfileDraft>) => void;
   errors: FieldErrors;
 }) {
-  const setup = sportSetup(draft.sport ?? 'soccer');
+  const setup = sportSetup(draft.sport ?? 'soccer', draft.sportSide);
   const selectedPositions = draft.positions;
 
   function toggleLeague(id: LeagueId) {
@@ -320,7 +349,7 @@ export function SoccerFields({
         </View>
         {errors.leagues ? <Error text={errors.leagues} /> : null}
       </FieldAnchor>
-      {draft.leagues.includes('ff-other') || draft.leagues.includes('lax-other') ? (
+      {draft.leagues.includes('ff-other') || draft.leagues.includes('lax-other') || draft.leagues.includes('mlax-other') ? (
         <TextField
           field="otherLeague"
           label="Other league or club"
@@ -346,7 +375,7 @@ export function GameFields({
   errors: FieldErrors;
 }) {
   const side = dominantSidePrompt(draft.sport ?? 'soccer');
-  const setup = sportSetup(draft.sport ?? 'soccer');
+  const setup = sportSetup(draft.sport ?? 'soccer', draft.sportSide);
   const slash = positionSlash(draft.positions, draft.primaryPosition);
   return (
     <View>

@@ -13,6 +13,10 @@ export type ParsedUsage = {
   name: UsageEventName;
   sport: string | null;
   levels: string[];
+  /** Athlete gender. Counted only. Never a name. */
+  gender: 'female' | 'male' | null;
+  /** Lacrosse deck, women's or men's. Other sports leave this empty. */
+  side: 'women' | 'men' | null;
 };
 
 export type UsageSnapshot = {
@@ -22,6 +26,8 @@ export type UsageSnapshot = {
   profiles: string[];
   sports: Record<string, number>;
   levels: Record<string, number>;
+  /** Female or male. No name is stored. */
+  genders: Record<string, number>;
   /** Coming-soon "Notify me" taps. Sport id to count. No install id is kept. */
   notify: Record<string, number>;
 };
@@ -31,6 +37,7 @@ export type UsageReport = {
   totals: Record<UsageEventName, number>;
   sports: Record<string, number>;
   levels: Record<string, number>;
+  genders: Record<string, number>;
   notify: Record<string, number>;
 };
 
@@ -43,16 +50,22 @@ export function parseUsage(body: unknown): ParsedUsage | null {
   const name = row.name as UsageEventName;
   let sport: string | null = null;
   let levels: string[] = [];
+  let gender: 'female' | 'male' | null = null;
+  let side: 'women' | 'men' | null = null;
   if (name === 'profile' || name === 'notify') {
     if (typeof row.sport === 'string' && (SPORTS as readonly string[]).includes(row.sport)) sport = row.sport;
   }
   if (name === 'notify' && !sport) return null;
-  if (name === 'profile' && Array.isArray(row.levels)) {
-    levels = row.levels
-      .filter((item): item is string => item === 'open' || (LEVEL_PREFS as readonly string[]).includes(item))
-      .slice(0, LEVEL_PREFS.length);
+  if (name === 'profile') {
+    if (row.gender === 'female' || row.gender === 'male') gender = row.gender;
+    if (row.side === 'women' || row.side === 'men') side = row.side;
+    if (Array.isArray(row.levels)) {
+      levels = row.levels
+        .filter((item): item is string => item === 'open' || (LEVEL_PREFS as readonly string[]).includes(item))
+        .slice(0, LEVEL_PREFS.length);
+    }
   }
-  return { id: row.id.toLowerCase(), name, sport, levels };
+  return { id: row.id.toLowerCase(), name, sport, levels, gender, side };
 }
 
 export function emptyUsage(): UsageSnapshot {
@@ -62,6 +75,7 @@ export function emptyUsage(): UsageSnapshot {
     profiles: [],
     sports: {},
     levels: {},
+    genders: {},
     notify: {},
   };
 }
@@ -72,13 +86,14 @@ export function applyUsage(state: UsageSnapshot, event: ParsedUsage, day: string
   let profiles = state.profiles;
   let sports = state.sports;
   let levels = state.levels;
+  let genders = state.genders;
   let notify = state.notify;
 
   if (event.name === 'notify') {
     if (!event.sport) return state;
     totals.notify += 1;
     notify = { ...notify, [event.sport]: (notify[event.sport] ?? 0) + 1 };
-    return { totals, days, profiles, sports, levels, notify };
+    return { totals, days, profiles, sports, levels, genders, notify };
   }
 
   if (event.name === 'open') {
@@ -90,7 +105,11 @@ export function applyUsage(state: UsageSnapshot, event: ParsedUsage, day: string
     if (!profiles.includes(event.id)) {
       totals.profile += 1;
       profiles = [...profiles, event.id];
-      if (event.sport) sports = { ...sports, [event.sport]: (sports[event.sport] ?? 0) + 1 };
+      if (event.sport) {
+        const sportKey = event.sport === 'lacrosse' && event.side ? `${event.sport}:${event.side}` : event.sport;
+        sports = { ...sports, [sportKey]: (sports[sportKey] ?? 0) + 1 };
+      }
+      if (event.gender) genders = { ...genders, [event.gender]: (genders[event.gender] ?? 0) + 1 };
       if (event.levels.length > 0) {
         levels = { ...levels };
         for (const level of event.levels) levels[level] = (levels[level] ?? 0) + 1;
@@ -100,7 +119,7 @@ export function applyUsage(state: UsageSnapshot, event: ParsedUsage, day: string
     totals[event.name] += 1;
   }
 
-  return { totals, days, profiles, sports, levels, notify };
+  return { totals, days, profiles, sports, levels, genders, notify };
 }
 
 export function utcDay(offset = 0, now = new Date()): string {
@@ -136,6 +155,7 @@ export function usageReport(state: UsageSnapshot, today: string): UsageReport {
     totals: state.totals,
     sports: state.sports,
     levels: state.levels,
+    genders: state.genders,
     notify: state.notify,
   };
 }
@@ -216,7 +236,11 @@ export async function recordUsage(event: ParsedUsage, day = utcDay()): Promise<b
     if (!seen) return false;
     if (Number(seen[0]) === 1) return true;
     commands.push(['SADD', 'cm:profiles', event.id], ['EXPIRE', 'cm:profiles', DAY_TTL_SECONDS], ['INCR', 'cm:t:profile']);
-    if (event.sport) commands.push(['HINCRBY', 'cm:sports', event.sport, 1]);
+    if (event.sport) {
+      const sportKey = event.sport === 'lacrosse' && event.side ? `${event.sport}:${event.side}` : event.sport;
+      commands.push(['HINCRBY', 'cm:sports', sportKey, 1]);
+    }
+    if (event.gender) commands.push(['HINCRBY', 'cm:genders', event.gender, 1]);
     for (const level of event.levels) commands.push(['HINCRBY', 'cm:levels', level, 1]);
   } else if (event.name === 'notify') {
     if (!event.sport) return false;
@@ -235,6 +259,7 @@ export async function readUsage(today = utcDay()): Promise<UsageReport | null> {
     ['HGETALL', 'cm:sports'],
     ['HGETALL', 'cm:levels'],
     ['HGETALL', 'cm:notify'],
+    ['HGETALL', 'cm:genders'],
     ['SUNION', ...days.map((day) => `cm:d:${day}`)],
     ['SUNION', ...days.slice(0, 7).map((day) => `cm:d:${day}`)],
     ['SMEMBERS', `cm:d:${today}`],
@@ -242,11 +267,11 @@ export async function readUsage(today = utcDay()): Promise<UsageReport | null> {
   const rows = await redis(commands);
   if (!rows) return null;
   const totalsRaw = Array.isArray(rows[0]) ? rows[0] : [];
-  const month = new Set(asIds(rows[4]));
-  const week = new Set(asIds(rows[5]));
+  const month = new Set(asIds(rows[5]));
+  const week = new Set(asIds(rows[6]));
   const notify = hashGetAll(rows[3]);
   return {
-    active: { day: asIds(rows[6]).length, week: week.size, month: month.size },
+    active: { day: asIds(rows[7]).length, week: week.size, month: month.size },
     notify,
     totals: {
       open: asCount(totalsRaw[0]),
@@ -260,6 +285,7 @@ export async function readUsage(today = utcDay()): Promise<UsageReport | null> {
     },
     sports: hashGetAll(rows[1]),
     levels: hashGetAll(rows[2]),
+    genders: hashGetAll(rows[4]),
   };
 }
 
@@ -271,6 +297,13 @@ function escapeHtml(value: string): string {
     if (character === '"') return '&quot;';
     return '&#39;';
   });
+}
+
+function sportCountLabel(sport: string): string {
+  if (sport === 'lacrosse:women') return "Lacrosse · Women";
+  if (sport === 'lacrosse:men') return "Lacrosse · Men";
+  if (sport in SPORT_LABEL) return SPORT_LABEL[sport as Sport];
+  return sport;
 }
 
 function countTable(title: string, rows: [string, number][]): string {
@@ -299,8 +332,12 @@ export function statsPage(report: UsageReport | null, message?: string): string 
         ]),
         countTable(
           'Profiles by sport',
-          Object.entries(report.sports).map(([sport, count]) => [
-            sport in SPORT_LABEL ? SPORT_LABEL[sport as Sport] : sport,
+          Object.entries(report.sports).map(([sport, count]) => [sportCountLabel(sport), count]),
+        ),
+        countTable(
+          'Profiles by gender',
+          Object.entries(report.genders).map(([gender, count]) => [
+            gender === 'female' ? 'Female' : gender === 'male' ? 'Male' : gender,
             count,
           ]),
         ),

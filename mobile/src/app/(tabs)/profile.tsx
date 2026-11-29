@@ -187,7 +187,7 @@ export default function ProfileScreen() {
           <View style={styles.headerCopy}>
             <AppText variant="title">{profile.name}</AppText>
             <AppText variant="body">
-              {sportChoiceLabel(profile.sport)} · {positionSlash(profile.positions, profile.primaryPosition)}
+              {sportChoiceLabel(profile.sport, profile.sportSide)} · {positionSlash(profile.positions, profile.primaryPosition)}
             </AppText>
             <AppText variant="headline">Class of {profile.gradYear}</AppText>
             {photo ? (
@@ -208,7 +208,9 @@ export default function ProfileScreen() {
               onChange={patch}
               errors={errors}
               openSports={SPORTS.filter((sport: Sport) =>
-                programs.some((program) => programMatchesAthlete(program, { sport, gender: draft.gender ?? profile.gender })),
+                programs.some((program) =>
+                  programMatchesAthlete(program, { sport, gender: draft.gender ?? profile.gender, sportSide: draft.sportSide }),
+                ),
               )}
             />
             <AppText variant="headline">Positions and club</AppText>

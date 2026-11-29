@@ -1,5 +1,6 @@
 import {
   LACROSSE_POSITIONS,
+  MENS_LACROSSE_POSITIONS,
   POSITION_LABEL,
   SOCCER_POSITIONS,
   type AthleteGender,
@@ -103,7 +104,21 @@ export const LACROSSE_LEAGUES: LeagueDef[] = [
   { id: 'lax-other', label: 'Other', short: 'Other', level: 2.25 },
 ];
 
-const ALL_LEAGUES = [...SOCCER_LEAGUES, ...FLAG_LEAGUES, ...LACROSSE_LEAGUES];
+/**
+ * Boys' lacrosse pathways. Names are circuits that publish their own boys'
+ * events. PrimeTime is the national boys' tournament circuit. Sticks & Stones
+ * is not a published circuit name, so it is not listed.
+ */
+export const MENS_LACROSSE_LEAGUES: LeagueDef[] = [
+  { id: 'mlax-ua', label: 'Under Armour All-America', short: 'UA All-America', level: 4 },
+  { id: 'mlax-primetime', label: 'PrimeTime Lacrosse', short: 'PrimeTime', level: 3.8 },
+  { id: 'mlax-adrenaline', label: 'Adrenaline Lacrosse', short: 'Adrenaline', level: 3.5 },
+  { id: 'mlax-club', label: 'Club / Travel', short: 'Club', level: 3 },
+  { id: 'mlax-hs', label: 'High School', short: 'High school', level: 2.5 },
+  { id: 'mlax-other', label: 'Other', short: 'Other', level: 2.25 },
+];
+
+const ALL_LEAGUES = [...SOCCER_LEAGUES, ...FLAG_LEAGUES, ...LACROSSE_LEAGUES, ...MENS_LACROSSE_LEAGUES];
 
 type SportPosition = { id: string; label: string };
 
@@ -157,7 +172,7 @@ export const SPORT_SETUPS: SportSetup[] = [
   {
     id: 'lacrosse',
     label: SPORT_LABEL.lacrosse,
-    choiceLabel: "Women's Lacrosse",
+    choiceLabel: 'Lacrosse',
     offered: true,
     positions: LACROSSE_POSITIONS.map((id) => ({ id, label: POSITION_LABEL[id] })),
     leagues: LACROSSE_LEAGUES,
@@ -189,12 +204,23 @@ export function comingSoonSports(): SportSetup[] {
   return SPORT_SETUPS.filter((item) => !item.offered);
 }
 
-export function sportChoiceLabel(sport: Sport): string {
+export function sportChoiceLabel(sport: Sport, side?: ProgramSide | null): string {
+  if (sport === 'lacrosse') {
+    if (side === 'men') return "Men's lacrosse";
+    if (side === 'women') return "Women's lacrosse";
+    return 'Lacrosse';
+  }
   return sportSetup(sport).choiceLabel;
 }
 
-export function sportSetup(sport: Sport): SportSetup {
-  return SPORT_SETUPS.find((item) => item.id === sport) ?? SPORT_SETUPS[0];
+export function sportSetup(sport: Sport, side?: ProgramSide | null): SportSetup {
+  const setup = SPORT_SETUPS.find((item) => item.id === sport) ?? SPORT_SETUPS[0];
+  if (sport !== 'lacrosse' || side !== 'men') return setup;
+  return {
+    ...setup,
+    positions: MENS_LACROSSE_POSITIONS.map((id) => ({ id, label: POSITION_LABEL[id] })),
+    leagues: MENS_LACROSSE_LEAGUES,
+  };
 }
 
 export function sportHeading(sport: Sport): string {
@@ -216,9 +242,9 @@ export function leagueShortList(leagues: LeagueId[], otherLeague = ''): string {
   const note = otherLeague.trim();
   if (leagues.length === 1 && leagues[0] === 'other') return 'high school or another club league';
   if (leagues.length === 1 && leagues[0] === 'ff-other') return note || 'another flag league';
-  if (leagues.length === 1 && leagues[0] === 'lax-other') return note || 'another lacrosse club';
+  if (leagues.length === 1 && (leagues[0] === 'lax-other' || leagues[0] === 'mlax-other')) return note || 'another lacrosse club';
   const names = leagues.map((id) => {
-    if ((id === 'ff-other' || id === 'lax-other') && note) return note;
+    if ((id === 'ff-other' || id === 'lax-other' || id === 'mlax-other') && note) return note;
     return leagueById(id)?.short ?? id;
   });
   if (names.length === 0) return 'club';
@@ -232,7 +258,7 @@ export function leagueNameList(leagues: LeagueId[], otherLeague = ''): string {
   return leagues
     .map((id) => {
       const label = leagueById(id)?.label ?? id;
-      if ((id === 'ff-other' || id === 'lax-other') && note) return `${label} (${note})`;
+      if ((id === 'ff-other' || id === 'lax-other' || id === 'mlax-other') && note) return `${label} (${note})`;
       return label;
     })
     .join(', ');
@@ -386,9 +412,13 @@ export function programSidePhrase(program: Pick<Program, 'side' | 'sport'>): str
 
 export function programMatchesAthlete(
   program: Pick<Program, 'sport' | 'side'>,
-  athlete: Pick<PlayerProfile, 'sport' | 'gender'>,
+  athlete: Pick<PlayerProfile, 'sport' | 'gender' | 'sportSide'>,
 ): boolean {
   if (program.sport !== athlete.sport || athlete.gender == null) return false;
+  if (program.sport === 'lacrosse') {
+    const side: ProgramSide = athlete.sportSide ?? (athlete.gender === 'male' ? 'men' : 'women');
+    return program.side === side;
+  }
   const side: ProgramSide = athlete.gender === 'male' ? 'men' : 'women';
   return program.side === side;
 }

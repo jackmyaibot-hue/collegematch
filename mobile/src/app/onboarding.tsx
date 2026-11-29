@@ -48,7 +48,7 @@ type Step = (typeof STEPS)[number];
 const STEP_FIELDS: Record<Step, (keyof ProfileDraft)[]> = {
   welcome: [],
   comingSoon: [],
-  you: ['sport', 'name', 'birthdate', 'gender', 'gradYear', 'homeState'],
+  you: ['sport', 'sportSide', 'name', 'birthdate', 'gender', 'gradYear', 'homeState'],
   soccer: ['positions', 'primaryPosition', 'clubTeam', 'leagues'],
   game: ['highlightVideoUrl', 'dominantSide', 'yearsAtLevel', 'jerseyNumber', 'heightFeet', 'heightInches'],
   coaches: [
@@ -120,7 +120,9 @@ export default function OnboardingScreen() {
 
   function sportOpen(sport: Sport): boolean {
     if (!draft.gender) return programs.some((program) => program.sport === sport);
-    return programs.some((program) => programMatchesAthlete(program, { sport, gender: draft.gender! }));
+    return programs.some((program) =>
+      programMatchesAthlete(program, { sport, gender: draft.gender, sportSide: draft.sportSide }),
+    );
   }
 
   function back() {
@@ -162,7 +164,7 @@ export default function OnboardingScreen() {
       }
       const profile = profileFromDraft(draft);
       await saveProfile(profile);
-      trackProfileCompleted(profile.sport, profile.openToAllLevels ? ['open'] : profile.levels);
+      trackProfileCompleted(profile.sport, profile.openToAllLevels ? ['open'] : profile.levels, profile.gender, profile.sportSide);
       router.replace('/(tabs)');
       return;
     }
@@ -234,8 +236,8 @@ export default function OnboardingScreen() {
         <ComingSoon
           sport={draft.sport}
           detail={
-            draft.gender === 'male' && (draft.sport === 'soccer' || draft.sport === 'flag-football' || draft.sport === 'lacrosse')
-              ? `Men's ${draft.sport === 'flag-football' ? 'flag football' : draft.sport === 'lacrosse' ? 'lacrosse' : 'soccer'} is coming soon. We'll let you know when those programs are ready to swipe.`
+            draft.gender === 'male' && (draft.sport === 'soccer' || draft.sport === 'flag-football')
+              ? `Men's ${draft.sport === 'flag-football' ? 'flag football' : 'soccer'} is coming soon. We'll let you know when those programs are ready to swipe.`
               : undefined
           }
           actionLabel={
@@ -332,7 +334,7 @@ function Review({ draft }: { draft: ProfileDraft }) {
         <Line label="Name" value={`${draft.name} · ${draft.gradYear}`} />
         <Line label="Birthday" value={draft.birthdate} />
         <Line label="Gender" value={draft.gender ? GENDER_LABEL[draft.gender] : ''} />
-        <Line label="Sport" value={draft.sport ? sportChoiceLabel(draft.sport) : ''} />
+        <Line label="Sport" value={draft.sport ? sportChoiceLabel(draft.sport, draft.sportSide) : ''} />
         <Line label="From" value={stateName(draft.homeState)} />
         <Line label="Positions" value={positionSlash(draft.positions, draft.primaryPosition)} />
         <Line label="Club" value={draft.clubTeam} />
