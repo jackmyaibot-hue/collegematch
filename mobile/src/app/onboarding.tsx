@@ -234,15 +234,21 @@ export default function OnboardingScreen() {
         <ComingSoon
           sport={draft.sport}
           detail={
-            draft.gender === 'male' && (draft.sport === 'soccer' || draft.sport === 'flag-football')
-              ? `Men's ${draft.sport === 'flag-football' ? 'flag football' : 'soccer'} is coming soon. We'll let you know when those programs are ready to swipe.`
+            draft.gender === 'male' && (draft.sport === 'soccer' || draft.sport === 'flag-football' || draft.sport === 'lacrosse')
+              ? `Men's ${draft.sport === 'flag-football' ? 'flag football' : draft.sport === 'lacrosse' ? 'lacrosse' : 'soccer'} is coming soon. We'll let you know when those programs are ready to swipe.`
               : undefined
           }
-          actionLabel={draft.sport === 'flag-football' ? "Show women's flag football" : "Try women's soccer"}
+          actionLabel={
+            draft.sport === 'flag-football'
+              ? "Show women's flag football"
+              : draft.sport === 'lacrosse'
+                ? "Show women's lacrosse"
+                : "Try women's soccer"
+          }
           onTrySoccer={() => {
             setDraft((current) => ({
               ...current,
-              sport: draft.sport === 'flag-football' ? 'flag-football' : 'soccer',
+              sport: draft.sport === 'flag-football' || draft.sport === 'lacrosse' ? draft.sport : 'soccer',
               gender: 'female',
             }));
             setStep('you');
@@ -333,7 +339,7 @@ function Review({ draft }: { draft: ProfileDraft }) {
         <Line label="Leagues" value={leagueNameList(draft.leagues, draft.otherLeague)} />
         <Line label={draft.sport ? sideStatLabel(draft.sport) : 'Foot'} value={foot ?? 'Not added'} />
         <Line label="Jersey" value={draft.jerseyNumber ? `#${draft.jerseyNumber}` : ''} />
-        {draft.sport === 'flag-football' ? <Line label="40" value={draft.fortyYard || 'Not added'} /> : null}
+        {draft.sport === 'flag-football' || draft.sport === 'lacrosse' ? <Line label="40" value={draft.fortyYard || 'Not added'} /> : null}
         {draft.sport === 'flag-football' ? <Line label="Shuttle" value={draft.shuttle || 'Not added'} /> : null}
         {draft.sport === 'flag-football' ? <Line label="Vertical" value={draft.vertical ? `${draft.vertical}"` : 'Not added'} /> : null}
         <Line label="Height" value={formatHeight(draft.heightFeet, draft.heightInches) || 'Not added'} />

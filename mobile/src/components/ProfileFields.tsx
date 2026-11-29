@@ -8,7 +8,7 @@ import {
   type FieldErrors,
   type ProfileDraft,
 } from '../data/profileDraft';
-import { comingSoonSports, dominantSidePrompt, GENDER_OPTIONS, offeredSports, positionSlash, sportSetup } from '../data/sports';
+import { comingSoonSports, dominantSidePrompt, GENDER_OPTIONS, offeredSports, positionSlash, showsForty, sportSetup } from '../data/sports';
 import { loadNotifiedSports, trackNotify } from '../data/usage';
 import {
   CAMPUS_LIFE,
@@ -69,7 +69,7 @@ export function IdentityFields({
       <FieldAnchor name="sport" invalid={Boolean(errors.sport)}>
       <AppText variant="label">Your sport</AppText>
       <AppText variant="caption" style={styles.help}>
-        Women's soccer and women's flag football are ready. Pick the one you play.
+        Women's soccer, women's flag football, and women's lacrosse are ready. Pick the one you play.
       </AppText>
       <View style={styles.sportGrid}>
         {choices.map((sport) => {
@@ -320,13 +320,13 @@ export function SoccerFields({
         </View>
         {errors.leagues ? <Error text={errors.leagues} /> : null}
       </FieldAnchor>
-      {draft.leagues.includes('ff-other') ? (
+      {draft.leagues.includes('ff-other') || draft.leagues.includes('lax-other') ? (
         <TextField
           field="otherLeague"
           label="Other league or club"
           value={draft.otherLeague}
           onChangeText={(otherLeague) => onChange({ otherLeague })}
-          placeholder="City flag league"
+          placeholder={draft.sport === 'lacrosse' ? 'City club' : 'City flag league'}
           autoCapitalize="words"
           error={errors.otherLeague}
           hint="Type the name. We won't guess it."
@@ -402,18 +402,20 @@ export function GameFields({
         error={errors.yearsAtLevel}
         hint={setup.yearsHint}
       />
+      {showsForty(draft.sport ?? 'soccer') ? (
+        <TextField
+          field="fortyYard"
+          label="40-yard dash"
+          value={draft.fortyYard}
+          onChangeText={(fortyYard) => onChange({ fortyYard })}
+          keyboardType="decimal-pad"
+          placeholder="4.95"
+          error={errors.fortyYard}
+          hint="Optional. Seconds, like 4.95. Leave it blank if you have not been timed."
+        />
+      ) : null}
       {draft.sport === 'flag-football' ? (
         <>
-          <TextField
-            field="fortyYard"
-            label="40-yard dash"
-            value={draft.fortyYard}
-            onChangeText={(fortyYard) => onChange({ fortyYard })}
-            keyboardType="decimal-pad"
-            placeholder="4.95"
-            error={errors.fortyYard}
-            hint="Optional. Seconds, like 4.95. Leave it blank if you have not been timed."
-          />
           <TextField
             field="shuttle"
             label="Shuttle"

@@ -25,10 +25,11 @@ function leaguePhrase(profile: PlayerProfile): string {
 
 function yearsPhrase(profile: PlayerProfile): string {
   const years = profile.stats.yearsAtLevel;
-  if (profile.sport === 'flag-football') {
-    if (years <= 0) return 'This is my first year playing flag football';
-    if (years === 1) return "I've played flag football for 1 year";
-    return `I've played flag football for ${years} years`;
+  if (profile.sport === 'flag-football' || profile.sport === 'lacrosse') {
+    const sportName = profile.sport === 'lacrosse' ? 'lacrosse' : 'flag football';
+    if (years <= 0) return `This is my first year playing ${sportName}`;
+    if (years === 1) return `I've played ${sportName} for 1 year`;
+    return `I've played ${sportName} for ${years} years`;
   }
   if (years <= 0) return 'This is my first year at this league level';
   if (years === 1) return "I've played at this league level for 1 year";
@@ -40,11 +41,11 @@ function seconds(value: number): string {
 }
 
 function measurablePhrase(profile: PlayerProfile): string | null {
-  if (profile.sport !== 'flag-football') return null;
+  if (profile.sport !== 'flag-football' && profile.sport !== 'lacrosse') return null;
   const bits = [
     profile.stats.fortyYard != null ? `my 40 is ${seconds(profile.stats.fortyYard)}` : null,
-    profile.stats.shuttle != null ? `my shuttle is ${seconds(profile.stats.shuttle)}` : null,
-    profile.stats.vertical != null ? `my vertical is ${profile.stats.vertical}"` : null,
+    profile.sport === 'flag-football' && profile.stats.shuttle != null ? `my shuttle is ${seconds(profile.stats.shuttle)}` : null,
+    profile.sport === 'flag-football' && profile.stats.vertical != null ? `my vertical is ${profile.stats.vertical}"` : null,
   ].filter((item): item is string => Boolean(item));
   if (bits.length === 0) return null;
   const sentence = bits.length === 1 ? bits[0] : `${bits.slice(0, -1).join(', ')} and ${bits[bits.length - 1]}`;

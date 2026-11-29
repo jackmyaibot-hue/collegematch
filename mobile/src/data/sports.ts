@@ -1,6 +1,7 @@
 import {
-  POSITIONS,
+  LACROSSE_POSITIONS,
   POSITION_LABEL,
+  SOCCER_POSITIONS,
   type AthleteGender,
   type DominantSide,
   type JucoDivision,
@@ -87,7 +88,22 @@ export const FLAG_LEAGUES: LeagueDef[] = [
   { id: 'ff-other', label: 'Other', short: 'Other', level: 2.25 },
 ];
 
-const ALL_LEAGUES = [...SOCCER_LEAGUES, ...FLAG_LEAGUES];
+/**
+ * Girls' lacrosse pathways. Names are the circuits that publish their own
+ * events: Under Armour All-America, UA150, Adrenaline Lacrosse, and American
+ * Select. `level` is the same sorting aid used for the other sports.
+ */
+export const LACROSSE_LEAGUES: LeagueDef[] = [
+  { id: 'lax-ua', label: 'Under Armour All-America', short: 'UA All-America', level: 4 },
+  { id: 'lax-ua150', label: 'UA150', short: 'UA150', level: 3.8 },
+  { id: 'lax-select', label: 'American Select', short: 'American Select', level: 3.9 },
+  { id: 'lax-adrenaline', label: 'Adrenaline Lacrosse', short: 'Adrenaline', level: 3.5 },
+  { id: 'lax-club', label: 'Club / Travel', short: 'Club', level: 3 },
+  { id: 'lax-hs', label: 'High School', short: 'High school', level: 2.5 },
+  { id: 'lax-other', label: 'Other', short: 'Other', level: 2.25 },
+];
+
+const ALL_LEAGUES = [...SOCCER_LEAGUES, ...FLAG_LEAGUES, ...LACROSSE_LEAGUES];
 
 type SportPosition = { id: string; label: string };
 
@@ -120,7 +136,7 @@ export const SPORT_SETUPS: SportSetup[] = [
     label: SPORT_LABEL.soccer,
     choiceLabel: "Women's Soccer",
     offered: true,
-    positions: POSITIONS.filter((id) => !FLAG_POSITIONS.includes(id as (typeof FLAG_POSITIONS)[number])).map((id) => ({
+    positions: SOCCER_POSITIONS.map((id) => ({
       id,
       label: `${id} · ${POSITION_LABEL[id]}`,
     })),
@@ -138,11 +154,20 @@ export const SPORT_SETUPS: SportSetup[] = [
     yearsLabel: 'Years playing',
     yearsHint: "How many years you've played flag football. Use 0 if this is your first year.",
   },
+  {
+    id: 'lacrosse',
+    label: SPORT_LABEL.lacrosse,
+    choiceLabel: "Women's Lacrosse",
+    offered: true,
+    positions: LACROSSE_POSITIONS.map((id) => ({ id, label: POSITION_LABEL[id] })),
+    leagues: LACROSSE_LEAGUES,
+    yearsLabel: 'Years playing',
+    yearsHint: "How many years you've played lacrosse. Use 0 if this is your first year.",
+  },
   { id: 'basketball', label: SPORT_LABEL.basketball, choiceLabel: SPORT_LABEL.basketball, offered: false, ...EMPTY },
   { id: 'volleyball', label: SPORT_LABEL.volleyball, choiceLabel: SPORT_LABEL.volleyball, offered: false, ...EMPTY },
   { id: 'softball', label: SPORT_LABEL.softball, choiceLabel: SPORT_LABEL.softball, offered: false, ...EMPTY },
   { id: 'baseball', label: SPORT_LABEL.baseball, choiceLabel: SPORT_LABEL.baseball, offered: false, ...EMPTY },
-  { id: 'lacrosse', label: SPORT_LABEL.lacrosse, choiceLabel: SPORT_LABEL.lacrosse, offered: false, ...EMPTY },
   { id: 'track', label: SPORT_LABEL.track, choiceLabel: SPORT_LABEL.track, offered: false, ...EMPTY },
   { id: 'swimming', label: SPORT_LABEL.swimming, choiceLabel: SPORT_LABEL.swimming, offered: false, ...EMPTY },
   { id: 'football', label: SPORT_LABEL.football, choiceLabel: SPORT_LABEL.football, offered: false, ...EMPTY },
@@ -191,8 +216,9 @@ export function leagueShortList(leagues: LeagueId[], otherLeague = ''): string {
   const note = otherLeague.trim();
   if (leagues.length === 1 && leagues[0] === 'other') return 'high school or another club league';
   if (leagues.length === 1 && leagues[0] === 'ff-other') return note || 'another flag league';
+  if (leagues.length === 1 && leagues[0] === 'lax-other') return note || 'another lacrosse club';
   const names = leagues.map((id) => {
-    if (id === 'ff-other' && note) return note;
+    if ((id === 'ff-other' || id === 'lax-other') && note) return note;
     return leagueById(id)?.short ?? id;
   });
   if (names.length === 0) return 'club';
@@ -206,7 +232,7 @@ export function leagueNameList(leagues: LeagueId[], otherLeague = ''): string {
   return leagues
     .map((id) => {
       const label = leagueById(id)?.label ?? id;
-      if (id === 'ff-other' && note) return `${label} (${note})`;
+      if ((id === 'ff-other' || id === 'lax-other') && note) return `${label} (${note})`;
       return label;
     })
     .join(', ');
@@ -258,6 +284,17 @@ export function dominantSidePrompt(sport: Sport): SidePrompt | null {
       ],
     };
   }
+  if (sport === 'lacrosse') {
+    return {
+      label: 'Dominant hand',
+      hint: 'The hand you play with. Both is fine if you switch.',
+      options: [
+        { id: 'left', label: 'Left' },
+        { id: 'right', label: 'Right' },
+        { id: 'both', label: 'Both' },
+      ],
+    };
+  }
   return null;
 }
 
@@ -268,7 +305,7 @@ export function dominantSideDisplay(sport: Sport, side: DominantSide | null): st
     if (side === 'right') return 'Right foot';
     return 'Both feet';
   }
-  if (sport === 'flag-football') {
+  if (sport === 'flag-football' || sport === 'lacrosse') {
     if (side === 'left') return 'Left hand';
     if (side === 'right') return 'Right hand';
     return 'Both hands';
@@ -288,17 +325,28 @@ export function dominantSidePhrase(sport: Sport, side: DominantSide | null): str
     if (side === 'right') return 'I throw with my right hand';
     return 'I can throw with either hand';
   }
+  if (sport === 'lacrosse') {
+    if (side === 'left') return 'I play with my left hand';
+    if (side === 'right') return 'I play with my right hand';
+    return 'I can play with either hand';
+  }
   return null;
 }
 
 export function sideStatLabel(sport: Sport): string {
   if (sport === 'flag-football') return 'Throwing hand';
+  if (sport === 'lacrosse') return 'Dominant hand';
   if (sport === 'soccer') return 'Foot';
   return 'Dominant side';
 }
 
 export function yearsStatLabel(sport: Sport): string {
-  return sport === 'flag-football' ? 'Years playing' : 'Years at level';
+  return sport === 'flag-football' || sport === 'lacrosse' ? 'Years playing' : 'Years at level';
+}
+
+/** Optional 40-yard dash. Flag football and lacrosse ask. Soccer does not. */
+export function showsForty(sport: Sport): boolean {
+  return sport === 'flag-football' || sport === 'lacrosse';
 }
 
 export function programLevel(program: Pick<Program, 'division' | 'jucoDivision'>): LevelPref {

@@ -517,6 +517,23 @@ const flagDraft: ProfileDraft = {
   vertical: '24',
 };
 check(Object.keys(validateDraft(flagDraft)).length === 0, 'a flag football profile should validate');
+const laxDraft: ProfileDraft = {
+  ...draft,
+  sport: 'lacrosse',
+  positions: ['ATT', 'DS'],
+  primaryPosition: 'ATT',
+  leagues: ['lax-club', 'lax-other'],
+  otherLeague: 'City sticks',
+  dominantSide: 'left',
+  fortyYard: '5.10',
+  shuttle: '',
+  vertical: '',
+};
+check(Object.keys(validateDraft(laxDraft)).length === 0, 'a lacrosse profile should validate');
+const laxProfile = profileFromDraft(laxDraft, 'player-lax');
+check(laxProfile.stats.dominantSide === 'left' && laxProfile.stats.fortyYard === 5.1, 'lacrosse hand and 40 should be kept');
+check(laxProfile.otherLeague === 'City sticks' && laxProfile.positions.includes('DS'), 'lacrosse other club and draw specialist should be kept');
+check(!laxProfile.stats.shuttle && !laxProfile.stats.vertical, 'lacrosse should not keep flag-only measurables');
 const flagProfile = profileFromDraft(flagDraft, 'player-flag');
 check(flagProfile.stats.fortyYard === 4.95 && flagProfile.stats.vertical === 24, 'flag measurables should be kept');
 check(flagProfile.stats.dominantSide === 'right' && flagProfile.otherLeague === 'City flag', 'throwing hand and other league should be kept');
@@ -589,6 +606,15 @@ const flagPrograms = REAL_PROGRAMS.filter((program) => program.sport === 'flag-f
 check(flagPrograms.length >= 200, `expected a flag football catalog, got ${flagPrograms.length}`);
 check(flagPrograms.some((program) => program.division === 'NCAA D1'), 'flag football should include NCAA D1');
 check(flagPrograms.every((program) => !program.ranking), 'flag football should not carry a poll rank without a dated official poll');
+const laxPrograms = REAL_PROGRAMS.filter((program) => program.sport === 'lacrosse');
+check(laxPrograms.length >= 500, `expected a women's lacrosse catalog, got ${laxPrograms.length}`);
+check(laxPrograms.filter((program) => program.division === 'NCAA D1').length >= 120, 'lacrosse should include the Division I field');
+check(laxPrograms.filter((program) => program.division === 'NCAA D2').length >= 100, 'lacrosse should include the Division II field');
+check(laxPrograms.filter((program) => program.division === 'NCAA D3').length >= 250, 'lacrosse should include the Division III field');
+check(laxPrograms.some((program) => program.division === 'NAIA'), 'lacrosse should include NAIA');
+check(laxPrograms.every((program) => program.division !== 'NJCAA'), 'lacrosse should not include a JUCO tier');
+check(laxPrograms.every((program) => program.side === 'women' && program.athleticsUrl), 'each lacrosse program needs a women athletics page');
+check(laxPrograms.every((program) => !program.ranking && !program.record), 'lacrosse should not carry a poll rank or another sport record');
 const floridaState = REAL_PROGRAMS.find((program) => program.id === 'florida-state');
 check(Boolean(floridaState && floridaState.city === 'Tallahassee' && floridaState.state === 'FL'), 'Florida State location should come from Scorecard');
 check(floridaState?.instagramHandle === 'nolesoccer', 'Florida State Instagram should be the handle on the athletics page');

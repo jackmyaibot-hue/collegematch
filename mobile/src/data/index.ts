@@ -1,7 +1,7 @@
 /**
  * Active data bindings.
  * Screens import from here, not from a catalog file.
- * Real women's soccer programs are the deck. Set EXPO_PUBLIC_CATALOG=sample
+ * Real women's soccer, flag football, and lacrosse programs are the deck. Set EXPO_PUBLIC_CATALOG=sample
  * to load the fictional schools instead.
  */
 import { useSampleCatalog } from './catalogMode';

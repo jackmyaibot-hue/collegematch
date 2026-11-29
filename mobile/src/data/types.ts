@@ -13,7 +13,8 @@
 
 export const SOCCER_POSITIONS = ['GK', 'CB', 'OB', 'DM', 'CM', 'W', 'ST'] as const;
 export const FLAG_POSITIONS = ['QB', 'C', 'WR', 'RB', 'RUS', 'S', 'CBK', 'LB', 'ATH'] as const;
-export const POSITIONS = [...SOCCER_POSITIONS, ...FLAG_POSITIONS] as const;
+export const LACROSSE_POSITIONS = ['ATT', 'MID', 'DEF', 'GL', 'DS'] as const;
+export const POSITIONS = [...SOCCER_POSITIONS, ...FLAG_POSITIONS, ...LACROSSE_POSITIONS] as const;
 export type Position = (typeof POSITIONS)[number];
 
 export const DIVISIONS = ['NCAA D1', 'NCAA D2', 'NCAA D3', 'NAIA', 'NJCAA'] as const;
@@ -115,6 +116,13 @@ export const LEAGUE_IDS = [
   'ff-usa',
   'ff-7v7',
   'ff-other',
+  'lax-hs',
+  'lax-club',
+  'lax-ua',
+  'lax-ua150',
+  'lax-adrenaline',
+  'lax-select',
+  'lax-other',
 ] as const;
 export type LeagueId = (typeof LEAGUE_IDS)[number];
 
@@ -151,15 +159,16 @@ export type PersonContact = {
 
 /** Playing details coaches look for on film and at showcases. No scoring stats. */
 export type PlayerStats = {
-  /** Years at the current league level, or years playing flag football. */
+  /** Years at the current league level, or years playing flag football or lacrosse. */
   yearsAtLevel: number;
   /**
    * Soccer stores a foot. Flag football stores a throwing hand.
+   * Lacrosse stores a dominant hand.
    * Other sports leave this empty until they have their own equivalent.
    */
   dominantSide: DominantSide | null;
   jerseyNumber: number | null;
-  /** Flag football measurables. Empty until the athlete adds them. Soccer leaves them empty. */
+  /** Flag football measurables. Lacrosse can store a 40. Soccer leaves them empty. */
   fortyYard?: number | null;
   shuttle?: number | null;
   vertical?: number | null;
@@ -201,7 +210,7 @@ export type PlayerProfile = {
   clubTeam: string;
   /** Every pathway they play in. The strongest one drives the fit level. */
   leagues: LeagueId[];
-  /** What they typed when flag football's Other pathway is selected. Empty otherwise. */
+  /** What they typed when flag football or lacrosse Other is selected. Empty otherwise. */
   otherLeague?: string;
   stats: PlayerStats;
   highlightVideoUrl: string;
@@ -441,6 +450,11 @@ export const POSITION_LABEL: Record<Position, string> = {
   CBK: 'Cornerback',
   LB: 'Linebacker',
   ATH: 'Athlete/Utility',
+  ATT: 'Attack',
+  MID: 'Midfield',
+  DEF: 'Defense',
+  GL: 'Goalie',
+  DS: 'Draw Specialist',
 };
 
 export const POSITION_PLURAL: Record<Position, string> = {
@@ -460,6 +474,11 @@ export const POSITION_PLURAL: Record<Position, string> = {
   CBK: 'cornerbacks',
   LB: 'linebackers',
   ATH: 'athletes',
+  ATT: 'attack',
+  MID: 'midfielders',
+  DEF: 'defenders',
+  GL: 'goalies',
+  DS: 'draw specialists',
 };
 
 export const SIZE_LABEL: Record<SchoolSize | 'any', string> = {
