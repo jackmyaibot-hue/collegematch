@@ -127,7 +127,7 @@ export default function SocialScreen() {
 
   if (!profile || !card) return null;
   const needsLeague = profile.leagues.length === 0;
-  const leagueChoices = needsLeague ? sportSetup(profile.sport).leagues.map((league) => league.id) : profile.leagues;
+  const leagueChoices = needsLeague ? sportSetup(profile.sport, profile.sportSide).leagues.map((league) => league.id) : profile.leagues;
   const wantsSchool = stamp === 'committed' || stamp === 'signed';
 
   async function save(size: SocialSize, preview: string | null) {

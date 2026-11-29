@@ -2,7 +2,7 @@
 
 CollegeMatch is a free iOS and Android app for high school athletes. It works like a card deck for college programs: swipe right to save a school, left to pass, then write a short intro to a coach.
 
-Women's soccer and women's flag football are the open decks. Signup and the profile ask which one she plays, and the swipe deck, filters, coach emails, bio, CV, and Social Profile follow that choice. Another sport can be added the same way later. Men's programs are still coming soon. Until a sport has programs, the app shows a coming-soon message instead of an empty deck.
+Women's soccer, women's flag football, and women's lacrosse are the open decks. Signup and the profile ask which one she plays, and the swipe deck, filters, coach emails, bio, CV, and Social Profile follow that choice. Another sport can be added the same way later. Men's programs are still coming soon. Until a sport has programs, the app shows a coming-soon message instead of an empty deck.
 
 The app does not charge athletes. Sponsor slots are placeholders in the deck, clearly labeled **Sponsored**. The profile stays on the phone until a player publishes a recruiting bio. That bio and an optional photo are stored on the server and stay private until a parent approves. Anonymous usage counts (opens, swipes, saves) are stored without names, emails, or profiles.
 
@@ -45,6 +45,28 @@ python3 scripts/collect_flag_football.py
 ```
 
 The script reads BreakAway's CC BY 4.0 program index for athletics URLs, then rechecks those pages. The report is `scripts/data/flag-football-report.json`.
+
+### Women's lacrosse
+
+Lacrosse programs live in `mobile/src/data/real/lacrosse-programs.json` and are merged into the same deck. The verified 2026-27 counts are NCAA Division I 133, Division II 112, Division III 281, and NAIA 26. There is no NJCAA tier. A school is included only when its own athletics page confirms women's lacrosse. Coach names and emails are copied from the staff page when that page titles someone head coach. If a fact was not there, the field is blank. Schools already in the soccer or flag catalog keep their colors, campus tags, and Scorecard figures. Lacrosse does not copy coaches, records, or Instagram accounts from those sports.
+
+No Top 25 rank is stored. The IWLCA preseason polls for the 2027 season are scheduled for January 19, 2027, and a third-party rating is not an IWLCA or NCAA poll.
+
+Positions are Attack, Midfield, Defense, Goalie, and Draw Specialist. The profile asks for a dominant hand, years playing, jersey number, and an optional 40-yard dash. Club options are High School, Club / Travel, Under Armour All-America, UA150, Adrenaline Lacrosse, American Select, and Other.
+
+```bash
+python3 scripts/collect_womens_lacrosse.py
+```
+
+The NCAA directory returned 403 from this network, so the school index is the 2026 season list checked against the NCAA's July 29, 2026 sponsorship projection (133 / 114 / 274). NAIA names start from the NAIA lacrosse program list. Each athletics page is fetched again before a school is kept. The report is `scripts/data/lacrosse-report.json`.
+
+Men's lacrosse is the same sport with a Women's or Men's choice. Men's programs live in `mobile/src/data/real/mens-lacrosse-programs.json`. MCLA club teams are not included. Positions add faceoff specialist (FOGO) and LSM. Club options are High School, Club / Travel, Under Armour All-America, PrimeTime Lacrosse, Adrenaline Lacrosse, and Other. A circuit named Sticks & Stones was not added because that name is not a published national boys' circuit.
+
+```bash
+python3 scripts/collect_mens_lacrosse.py
+```
+
+The report is `scripts/data/mens-lacrosse-report.json`.
 
 ## Sample data
 

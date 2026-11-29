@@ -48,7 +48,7 @@ type Step = (typeof STEPS)[number];
 const STEP_FIELDS: Record<Step, (keyof ProfileDraft)[]> = {
   welcome: [],
   comingSoon: [],
-  you: ['sport', 'name', 'birthdate', 'gender', 'gradYear', 'homeState'],
+  you: ['sport', 'sportSide', 'name', 'birthdate', 'gender', 'gradYear', 'homeState'],
   soccer: ['positions', 'primaryPosition', 'clubTeam', 'leagues'],
   game: ['highlightVideoUrl', 'dominantSide', 'yearsAtLevel', 'jerseyNumber', 'heightFeet', 'heightInches'],
   coaches: [
@@ -120,7 +120,9 @@ export default function OnboardingScreen() {
 
   function sportOpen(sport: Sport): boolean {
     if (!draft.gender) return programs.some((program) => program.sport === sport);
-    return programs.some((program) => programMatchesAthlete(program, { sport, gender: draft.gender! }));
+    return programs.some((program) =>
+      programMatchesAthlete(program, { sport, gender: draft.gender, sportSide: draft.sportSide }),
+    );
   }
 
   function back() {
@@ -162,7 +164,7 @@ export default function OnboardingScreen() {
       }
       const profile = profileFromDraft(draft);
       await saveProfile(profile);
-      trackProfileCompleted(profile.sport, profile.openToAllLevels ? ['open'] : profile.levels);
+      trackProfileCompleted(profile.sport, profile.openToAllLevels ? ['open'] : profile.levels, profile.gender, profile.sportSide);
       router.replace('/(tabs)');
       return;
     }
@@ -238,11 +240,17 @@ export default function OnboardingScreen() {
               ? `Men's ${draft.sport === 'flag-football' ? 'flag football' : 'soccer'} is coming soon. We'll let you know when those programs are ready to swipe.`
               : undefined
           }
-          actionLabel={draft.sport === 'flag-football' ? "Show women's flag football" : "Try women's soccer"}
+          actionLabel={
+            draft.sport === 'flag-football'
+              ? "Show women's flag football"
+              : draft.sport === 'lacrosse'
+                ? "Show women's lacrosse"
+                : "Try women's soccer"
+          }
           onTrySoccer={() => {
             setDraft((current) => ({
               ...current,
-              sport: draft.sport === 'flag-football' ? 'flag-football' : 'soccer',
+              sport: draft.sport === 'flag-football' || draft.sport === 'lacrosse' ? draft.sport : 'soccer',
               gender: 'female',
             }));
             setStep('you');
@@ -326,14 +334,14 @@ function Review({ draft }: { draft: ProfileDraft }) {
         <Line label="Name" value={`${draft.name} · ${draft.gradYear}`} />
         <Line label="Birthday" value={draft.birthdate} />
         <Line label="Gender" value={draft.gender ? GENDER_LABEL[draft.gender] : ''} />
-        <Line label="Sport" value={draft.sport ? sportChoiceLabel(draft.sport) : ''} />
+        <Line label="Sport" value={draft.sport ? sportChoiceLabel(draft.sport, draft.sportSide) : ''} />
         <Line label="From" value={stateName(draft.homeState)} />
         <Line label="Positions" value={positionSlash(draft.positions, draft.primaryPosition)} />
         <Line label="Club" value={draft.clubTeam} />
         <Line label="Leagues" value={leagueNameList(draft.leagues, draft.otherLeague)} />
         <Line label={draft.sport ? sideStatLabel(draft.sport) : 'Foot'} value={foot ?? 'Not added'} />
         <Line label="Jersey" value={draft.jerseyNumber ? `#${draft.jerseyNumber}` : ''} />
-        {draft.sport === 'flag-football' ? <Line label="40" value={draft.fortyYard || 'Not added'} /> : null}
+        {draft.sport === 'flag-football' || draft.sport === 'lacrosse' ? <Line label="40" value={draft.fortyYard || 'Not added'} /> : null}
         {draft.sport === 'flag-football' ? <Line label="Shuttle" value={draft.shuttle || 'Not added'} /> : null}
         {draft.sport === 'flag-football' ? <Line label="Vertical" value={draft.vertical ? `${draft.vertical}"` : 'Not added'} /> : null}
         <Line label="Height" value={formatHeight(draft.heightFeet, draft.heightInches) || 'Not added'} />

@@ -1,6 +1,6 @@
 import { formatGpa } from './format';
 import { stateName } from './regions';
-import { dominantSideDisplay, leagueById, leagueNameList, positionSlash, SPORT_LABEL } from './sports';
+import { dominantSideDisplay, leagueById, leagueNameList, positionSlash, sideStatLabel, SPORT_LABEL, yearsStatLabel } from './sports';
 import type { LeagueId, PlayerProfile } from './types';
 
 export type ResumeRow = { label: string; value: string };
@@ -58,7 +58,7 @@ export function resumeSections(profile: PlayerProfile): { subtitle: string; sect
       title: 'Playing',
       rows: [
         row('Positions', positionSlash(profile.positions, profile.primaryPosition)),
-        row(profile.sport === 'flag-football' ? 'Hand' : 'Foot', foot),
+        row(sideStatLabel(profile.sport), foot),
         row('Jersey', profile.stats.jerseyNumber == null ? '' : `#${profile.stats.jerseyNumber}`),
         row('40', profile.stats.fortyYard == null ? '' : `${profile.stats.fortyYard.toFixed(2).replace(/\.?0+$/, '')} sec`),
         row('Shuttle', profile.stats.shuttle == null ? '' : `${profile.stats.shuttle.toFixed(2).replace(/\.?0+$/, '')} sec`),
@@ -67,7 +67,7 @@ export function resumeSections(profile: PlayerProfile): { subtitle: string; sect
         row('Club', profile.clubTeam),
         row('High school', profile.leagues.includes('other') ? 'High school / other club league' : ''),
         row(
-          profile.sport === 'flag-football' ? 'Years playing' : 'Level',
+          yearsStatLabel(profile.sport),
           `${profile.stats.yearsAtLevel} ${profile.stats.yearsAtLevel === 1 ? 'year' : 'years'} · ${leagueNameList(profile.leagues, profile.otherLeague ?? '')}`,
         ),
         row('Academy', academyLabel(profile.leagues)),
