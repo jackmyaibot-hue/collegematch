@@ -1,0 +1,83 @@
+{
+  "verifiedOn": "2026-11-29",
+  "seconds": 15.3,
+  "counts": {
+    "NAIA": 26,
+    "NCAA D1": 76,
+    "NCAA D2": 79,
+    "NCAA D3": 229
+  },
+  "total": 410,
+  "coachNamed": 330,
+  "coachEmail": 321,
+  "instagram": 307,
+  "excluded": [
+    {
+      "name": "Harvard",
+      "division": "NCAA D1",
+      "reason": "Athletics page did not confirm a current men's lacrosse program.",
+      "url": "http://www.gocrimson.com/sports/mlax/index"
+    },
+    {
+      "name": "Saint Anselm",
+      "division": "NCAA D2",
+      "reason": "Athletics page did not confirm a current men's lacrosse program.",
+      "url": "http://athletics.anselm.edu/sports/mlax/index"
+    },
+    {
+      "name": "Anna Maria",
+      "division": "NCAA D3",
+      "reason": "Athletics page did not confirm a current men's lacrosse program.",
+      "url": "http://goamcats.com/sports/mlax/index"
+    },
+    {
+      "name": "Calvin",
+      "division": "NCAA D3",
+      "reason": "Athletics page did not confirm a current men's lacrosse program.",
+      "url": "http://www.calvin.edu/sports/mens/lacrosse/"
+    },
+    {
+      "name": "Saint Joseph's (NY)",
+      "division": "NCAA D3",
+      "reason": "Athletics page did not confirm a current men's lacrosse program.",
+      "url": ""
+    },
+    {
+      "name": "Southern Virginia",
+      "division": "NCAA D3",
+      "reason": "Athletics page did not confirm a current men's lacrosse program.",
+      "url": "http://athletics.svu.edu/sports/mlax/index"
+    },
+    {
+      "name": "Wheaton",
+      "division": "NCAA D3",
+      "reason": "Athletics page did not confirm a current men's lacrosse program.",
+      "url": "http://athletics.wheatoncollege.edu/sports/mlax/index"
+    },
+    {
+      "name": "Columbia College",
+      "division": "NAIA",
+      "reason": "Athletics page did not confirm a current men's lacrosse program.",
+      "url": ""
+    },
+    {
+      "name": "Missouri Valley College",
+      "division": "NAIA",
+      "reason": "Athletics page did not confirm a current men's lacrosse program.",
+      "url": ""
+    },
+    {
+      "name": "Aquinas College",
+      "division": "NAIA",
+      "reason": "Athletics page did not confirm a current men's lacrosse program.",
+      "url": ""
+    },
+    {
+      "name": "Thomas",
+      "division": "NCAA D3",
+      "reason": "Athletics page did not confirm a current men's lacrosse program.",
+      "url": "http://thomas.prestosports.com/sports/mlax/index"
+    }
+  ],
+  "mcla": "skipped"
+}

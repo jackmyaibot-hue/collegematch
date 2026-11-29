@@ -14,7 +14,8 @@
 export const SOCCER_POSITIONS = ['GK', 'CB', 'OB', 'DM', 'CM', 'W', 'ST'] as const;
 export const FLAG_POSITIONS = ['QB', 'C', 'WR', 'RB', 'RUS', 'S', 'CBK', 'LB', 'ATH'] as const;
 export const LACROSSE_POSITIONS = ['ATT', 'MID', 'DEF', 'GL', 'DS'] as const;
-export const POSITIONS = [...SOCCER_POSITIONS, ...FLAG_POSITIONS, ...LACROSSE_POSITIONS] as const;
+export const MENS_LACROSSE_POSITIONS = ['ATT', 'MID', 'DEF', 'FOGO', 'GL', 'LSM'] as const;
+export const POSITIONS = [...SOCCER_POSITIONS, ...FLAG_POSITIONS, ...LACROSSE_POSITIONS, 'FOGO', 'LSM'] as const;
 export type Position = (typeof POSITIONS)[number];
 
 export const DIVISIONS = ['NCAA D1', 'NCAA D2', 'NCAA D3', 'NAIA', 'NJCAA'] as const;
@@ -123,6 +124,12 @@ export const LEAGUE_IDS = [
   'lax-adrenaline',
   'lax-select',
   'lax-other',
+  'mlax-hs',
+  'mlax-club',
+  'mlax-ua',
+  'mlax-adrenaline',
+  'mlax-primetime',
+  'mlax-other',
 ] as const;
 export type LeagueId = (typeof LEAGUE_IDS)[number];
 
@@ -203,6 +210,11 @@ export type PlayerProfile = {
   /** Null only while an older "prefer not to say" profile still needs a choice. */
   gender: AthleteGender | null;
   sport: Sport;
+  /**
+   * Women's or men's lacrosse. Other sports leave this empty and use `gender`.
+   * Older lacrosse profiles without it follow `gender`.
+   */
+  sportSide?: ProgramSide | null;
   gradYear: number;
   positions: Position[];
   /** One of `positions`. Listed first in emails and used to break roster ties. */
@@ -455,6 +467,8 @@ export const POSITION_LABEL: Record<Position, string> = {
   DEF: 'Defense',
   GL: 'Goalie',
   DS: 'Draw Specialist',
+  FOGO: 'Faceoff specialist',
+  LSM: 'LSM',
 };
 
 export const POSITION_PLURAL: Record<Position, string> = {
@@ -479,6 +493,8 @@ export const POSITION_PLURAL: Record<Position, string> = {
   DEF: 'defenders',
   GL: 'goalies',
   DS: 'draw specialists',
+  FOGO: 'faceoff specialists',
+  LSM: 'long-stick midfielders',
 };
 
 export const SIZE_LABEL: Record<SchoolSize | 'any', string> = {

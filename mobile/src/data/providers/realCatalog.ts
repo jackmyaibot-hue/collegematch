@@ -2,6 +2,7 @@ import { schoolSizeFromEnrollment } from '../format';
 import catalogFile from '../real/programs.json';
 import flagFile from '../real/flag-programs.json';
 import lacrosseFile from '../real/lacrosse-programs.json';
+import mensLacrosseFile from '../real/mens-lacrosse-programs.json';
 import { regionForState } from '../regions';
 import type { Coach, Division, JucoDivision, Position, Program, ProgramRanking, ProgramSource, RosterCount, TeamRecord } from '../types';
 import type { ProgramCatalog } from './types';
@@ -49,6 +50,7 @@ type RawProgram = {
   sources?: ProgramSource[];
   lastVerified?: string;
   sport?: string;
+  side?: string;
   launchLabel?: string | null;
 };
 
@@ -116,7 +118,7 @@ function toProgram(raw: RawProgram): Program | null {
   return {
     id: raw.id,
     sport: raw.sport === 'flag-football' || raw.sport === 'lacrosse' ? raw.sport : 'soccer',
-    side: 'women',
+    side: raw.side === 'men' ? 'men' : 'women',
     launchLabel: raw.launchLabel?.trim() || null,
     schoolName: raw.schoolName,
     division,
@@ -173,6 +175,7 @@ export const REAL_PROGRAMS: Program[] = [
   ...(catalogFile.programs as RawProgram[]),
   ...(flagFile.programs as RawProgram[]),
   ...(lacrosseFile.programs as RawProgram[]),
+  ...(mensLacrosseFile.programs as RawProgram[]),
 ]
   .map(toProgram)
   .filter((program): program is Program => program != null);

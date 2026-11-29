@@ -91,7 +91,7 @@ export default function ProfileScreen() {
       >
         <AppText variant="title">{profile.name}</AppText>
         <AppText variant="body" style={styles.lead}>
-          Class of {profile.gradYear} · {SPORT_LABEL[profile.sport]} ·{' '}
+          Class of {profile.gradYear} · {profile.sport === 'lacrosse' && profile.sportSide === 'men' ? "Men's lacrosse" : SPORT_LABEL[profile.sport]} ·{' '}
           {positionSlash(profile.positions, profile.primaryPosition)} · {profile.clubTeam}
         </AppText>
         {dominantSideDisplay(profile.sport, profile.stats.dominantSide) ? (
@@ -118,7 +118,7 @@ export default function ProfileScreen() {
               onChange={patch}
               errors={errors}
               openSports={SPORTS.filter((sport: Sport) =>
-                programs.some((program) => programMatchesAthlete(program, { sport, gender: draft.gender })),
+                programs.some((program) => programMatchesAthlete(program, { sport, gender: draft.gender, sportSide: draft.sportSide })),
               )}
             />
             <SoccerFields draft={draft} onChange={patch} errors={errors} />
@@ -142,7 +142,7 @@ export default function ProfileScreen() {
           <View style={styles.summary}>
             <Row label="Birthday" value={formatLongDate(profile.birthdate)} />
             <Row label="Gender" value={profile.gender ? GENDER_LABEL[profile.gender] : 'Choose Female or Male'} />
-            <Row label="Sport" value={sportChoiceLabel(profile.sport)} />
+            <Row label="Sport" value={sportChoiceLabel(profile.sport, profile.sportSide)} />
             <Row label="Positions" value={positionSlash(profile.positions, profile.primaryPosition)} />
             <Row label={sideStatLabel(profile.sport)} value={dominantSideDisplay(profile.sport, profile.stats.dominantSide) || 'Not added'} />
             <Row label="Jersey" value={profile.stats.jerseyNumber == null ? 'Not added' : `#${profile.stats.jerseyNumber}`} />

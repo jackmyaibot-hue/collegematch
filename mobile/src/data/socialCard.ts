@@ -56,6 +56,12 @@ const LEAGUE_BADGE: Record<LeagueId, string> = {
   'lax-adrenaline': 'ADRENALINE',
   'lax-select': 'SELECT',
   'lax-other': 'CLUB',
+  'mlax-hs': 'HIGH SCHOOL',
+  'mlax-club': 'CLUB',
+  'mlax-ua': 'UA',
+  'mlax-adrenaline': 'ADRENALINE',
+  'mlax-primetime': 'PRIMETIME',
+  'mlax-other': 'CLUB',
 };
 
 /** Short badge for a saved league id. */
@@ -130,8 +136,11 @@ export function socialCard(
   const leagueId = options.leagueId === undefined ? featuredLeague(profile.leagues) : options.leagueId;
   return {
     name: socialName(profile.name, options.nameStyle),
-    sport: SPORT_LABEL[profile.sport],
-    position: positionSlash(profile.positions, profile.primaryPosition),
+    sport: profile.sport === 'lacrosse' && profile.sportSide === 'men' ? "Men's lacrosse" : SPORT_LABEL[profile.sport],
+    position:
+      profile.sport === 'lacrosse' && profile.sportSide === 'men'
+        ? `Men's ${positionSlash(profile.positions, profile.primaryPosition)}`
+        : positionSlash(profile.positions, profile.primaryPosition),
     gradYear: profile.gradYear,
     club: profile.clubTeam.trim(),
     jerseyNumber: profile.stats.jerseyNumber,
