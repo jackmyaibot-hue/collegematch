@@ -151,9 +151,17 @@ export const SPORT_SETUPS: SportSetup[] = [
   { id: 'other', label: SPORT_LABEL.other, choiceLabel: SPORT_LABEL.other, offered: false, ...EMPTY },
 ];
 
-/** Sports on the signup and profile picker. Pass `current` so an older profile still shows its sport. */
+/** Sports an athlete can choose. These are the large cards on the picker. */
 export function offeredSports(current?: Sport | null): SportSetup[] {
   return SPORT_SETUPS.filter((item) => item.offered || item.id === current);
+}
+
+/**
+ * The rest of the original sport list, in that same order.
+ * They stay on the picker as Coming soon and cannot be selected.
+ */
+export function comingSoonSports(): SportSetup[] {
+  return SPORT_SETUPS.filter((item) => !item.offered);
 }
 
 export function sportChoiceLabel(sport: Sport): string {

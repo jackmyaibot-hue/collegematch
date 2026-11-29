@@ -643,6 +643,11 @@ check(bioView?.name === 'bio_view' && !JSON.stringify(bioView).includes('Maya') 
 const fromBio = applyUsage(usage, { id: install, name: 'bio_signup', sport: null, levels: [] }, '2026-10-29');
 check(fromBio.totals.bio_signup === 1 && fromBio.totals.bio_view === 0, 'a signup from a bio should count once');
 check(report.totals.profile === 1 && report.sports.soccer === 1 && report.levels['NCAA D1'] === 1, 'a profile should count once, with sport and level totals');
+const notify = parseUsage({ id: install, name: 'notify', sport: 'lacrosse', email: 'parent@example.com' });
+check(notify?.name === 'notify' && notify.sport === 'lacrosse' && !JSON.stringify(notify).includes('parent@'), 'a notify tap should keep the sport and drop the email');
+const nudged = notify ? applyUsage(emptyUsage(), notify, '2026-11-29') : emptyUsage();
+check(nudged.notify.lacrosse === 1 && nudged.totals.notify === 1 && Object.keys(nudged.days).length === 0, 'notify should count the sport and skip the install id');
+check(parseUsage({ id: install, name: 'notify' }) == null, 'a notify tap without a sport should be ignored');
 check(passwordsMatch('correct horse', 'correct horse') && !passwordsMatch('correct horse', 'wrong'), 'stats password should match exactly');
 
 function bytesToBase64(bytes: number[]): string {

@@ -4,9 +4,10 @@ import { cameFromBio } from './source';
 import type { LevelPref, Sport } from './types';
 
 const STORAGE_KEY = 'collegematch.usage.v1';
+const NOTIFY_KEY = 'collegematch.notify.v1';
 const PRODUCTION_URL = 'https://collegematch.expo.app/api/usage';
 
-type UsageName = 'open' | 'profile' | 'swipe' | 'save' | 'email' | 'bio_signup';
+type UsageName = 'open' | 'profile' | 'swipe' | 'save' | 'email' | 'bio_signup' | 'notify';
 
 type StoredUsage = { id: string; profileCounted: boolean };
 
@@ -52,6 +53,32 @@ export function trackUsage(name: UsageName, extra?: { sport?: Sport; levels?: (L
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: usage.id, name, sport: extra?.sport, levels: extra?.levels }),
     });
+  })().catch(() => undefined);
+}
+
+/** Sports this phone already asked to hear about. A list of sport ids, nothing else. */
+export async function loadNotifiedSports(): Promise<Sport[]> {
+  const raw = await AsyncStorage.getItem(NOTIFY_KEY);
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item): item is Sport => typeof item === 'string') as Sport[];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * One anonymous tally for a coming-soon sport. The server stores the sport
+ * total only. This phone remembers the tap so it is sent once.
+ */
+export function trackNotify(sport: Sport): void {
+  void (async () => {
+    const already = await loadNotifiedSports();
+    if (already.includes(sport)) return;
+    await AsyncStorage.setItem(NOTIFY_KEY, JSON.stringify([...already, sport]));
+    trackUsage('notify', { sport });
   })().catch(() => undefined);
 }
 

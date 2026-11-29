@@ -2,7 +2,7 @@ import { SPORT_LABEL } from '../data/sports';
 import { LEVEL_PREFS, SPORTS, type Sport } from '../data/types';
 
 /** Counts only. A random install id is used to dedupe people, then discarded after 40 days. */
-export const USAGE_EVENTS = ['open', 'profile', 'swipe', 'save', 'email', 'bio_view', 'bio_signup'] as const;
+export const USAGE_EVENTS = ['open', 'profile', 'swipe', 'save', 'email', 'bio_view', 'bio_signup', 'notify'] as const;
 export type UsageEventName = (typeof USAGE_EVENTS)[number];
 
 const INSTALL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -22,6 +22,8 @@ export type UsageSnapshot = {
   profiles: string[];
   sports: Record<string, number>;
   levels: Record<string, number>;
+  /** Coming-soon "Notify me" taps. Sport id to count. No install id is kept. */
+  notify: Record<string, number>;
 };
 
 export type UsageReport = {
@@ -29,6 +31,7 @@ export type UsageReport = {
   totals: Record<UsageEventName, number>;
   sports: Record<string, number>;
   levels: Record<string, number>;
+  notify: Record<string, number>;
 };
 
 /** Reads only the allowlisted fields. Names, emails, and anything else are ignored. */
@@ -40,24 +43,26 @@ export function parseUsage(body: unknown): ParsedUsage | null {
   const name = row.name as UsageEventName;
   let sport: string | null = null;
   let levels: string[] = [];
-  if (name === 'profile') {
+  if (name === 'profile' || name === 'notify') {
     if (typeof row.sport === 'string' && (SPORTS as readonly string[]).includes(row.sport)) sport = row.sport;
-    if (Array.isArray(row.levels)) {
-      levels = row.levels
-        .filter((item): item is string => item === 'open' || (LEVEL_PREFS as readonly string[]).includes(item))
-        .slice(0, LEVEL_PREFS.length);
-    }
+  }
+  if (name === 'notify' && !sport) return null;
+  if (name === 'profile' && Array.isArray(row.levels)) {
+    levels = row.levels
+      .filter((item): item is string => item === 'open' || (LEVEL_PREFS as readonly string[]).includes(item))
+      .slice(0, LEVEL_PREFS.length);
   }
   return { id: row.id.toLowerCase(), name, sport, levels };
 }
 
 export function emptyUsage(): UsageSnapshot {
   return {
-    totals: { open: 0, profile: 0, swipe: 0, save: 0, email: 0, bio_view: 0, bio_signup: 0 },
+    totals: { open: 0, profile: 0, swipe: 0, save: 0, email: 0, bio_view: 0, bio_signup: 0, notify: 0 },
     days: {},
     profiles: [],
     sports: {},
     levels: {},
+    notify: {},
   };
 }
 
@@ -67,6 +72,14 @@ export function applyUsage(state: UsageSnapshot, event: ParsedUsage, day: string
   let profiles = state.profiles;
   let sports = state.sports;
   let levels = state.levels;
+  let notify = state.notify;
+
+  if (event.name === 'notify') {
+    if (!event.sport) return state;
+    totals.notify += 1;
+    notify = { ...notify, [event.sport]: (notify[event.sport] ?? 0) + 1 };
+    return { totals, days, profiles, sports, levels, notify };
+  }
 
   if (event.name === 'open') {
     totals.open += 1;
@@ -87,7 +100,7 @@ export function applyUsage(state: UsageSnapshot, event: ParsedUsage, day: string
     totals[event.name] += 1;
   }
 
-  return { totals, days, profiles, sports, levels };
+  return { totals, days, profiles, sports, levels, notify };
 }
 
 export function utcDay(offset = 0, now = new Date()): string {
@@ -123,6 +136,7 @@ export function usageReport(state: UsageSnapshot, today: string): UsageReport {
     totals: state.totals,
     sports: state.sports,
     levels: state.levels,
+    notify: state.notify,
   };
 }
 
@@ -204,6 +218,9 @@ export async function recordUsage(event: ParsedUsage, day = utcDay()): Promise<b
     commands.push(['SADD', 'cm:profiles', event.id], ['EXPIRE', 'cm:profiles', DAY_TTL_SECONDS], ['INCR', 'cm:t:profile']);
     if (event.sport) commands.push(['HINCRBY', 'cm:sports', event.sport, 1]);
     for (const level of event.levels) commands.push(['HINCRBY', 'cm:levels', level, 1]);
+  } else if (event.name === 'notify') {
+    if (!event.sport) return false;
+    commands.push(['HINCRBY', 'cm:notify', event.sport, 1]);
   } else {
     commands.push(['INCR', `cm:t:${event.name}`]);
   }
@@ -217,6 +234,7 @@ export async function readUsage(today = utcDay()): Promise<UsageReport | null> {
     ['MGET', 'cm:t:open', 'cm:t:profile', 'cm:t:swipe', 'cm:t:save', 'cm:t:email', 'cm:t:bio_view', 'cm:t:bio_signup'],
     ['HGETALL', 'cm:sports'],
     ['HGETALL', 'cm:levels'],
+    ['HGETALL', 'cm:notify'],
     ['SUNION', ...days.map((day) => `cm:d:${day}`)],
     ['SUNION', ...days.slice(0, 7).map((day) => `cm:d:${day}`)],
     ['SMEMBERS', `cm:d:${today}`],
@@ -224,10 +242,12 @@ export async function readUsage(today = utcDay()): Promise<UsageReport | null> {
   const rows = await redis(commands);
   if (!rows) return null;
   const totalsRaw = Array.isArray(rows[0]) ? rows[0] : [];
-  const month = new Set(asIds(rows[3]));
-  const week = new Set(asIds(rows[4]));
+  const month = new Set(asIds(rows[4]));
+  const week = new Set(asIds(rows[5]));
+  const notify = hashGetAll(rows[3]);
   return {
-    active: { day: asIds(rows[5]).length, week: week.size, month: month.size },
+    active: { day: asIds(rows[6]).length, week: week.size, month: month.size },
+    notify,
     totals: {
       open: asCount(totalsRaw[0]),
       profile: asCount(totalsRaw[1]),
@@ -236,6 +256,7 @@ export async function readUsage(today = utcDay()): Promise<UsageReport | null> {
       email: asCount(totalsRaw[4]),
       bio_view: asCount(totalsRaw[5]),
       bio_signup: asCount(totalsRaw[6]),
+      notify: Object.values(notify).reduce((sum, count) => sum + count, 0),
     },
     sports: hashGetAll(rows[1]),
     levels: hashGetAll(rows[2]),
@@ -284,6 +305,13 @@ export function statsPage(report: UsageReport | null, message?: string): string 
           ]),
         ),
         countTable('Profiles by level', Object.entries(report.levels)),
+        countTable(
+          'Notify me by sport',
+          Object.entries(report.notify).map(([sport, count]) => [
+            sport in SPORT_LABEL ? SPORT_LABEL[sport as Sport] : sport,
+            count,
+          ]),
+        ),
       ].join('')
     : '';
   return `<!DOCTYPE html>
