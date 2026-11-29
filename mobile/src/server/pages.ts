@@ -276,7 +276,7 @@ export function renderPrivacyPage(): string {
       <h2>Unpublish and deletion</h2>
       <p>Only the player can unpublish, from the profile tab on the device that published. Unpublish deletes the bio record and the photo from the server. A parent cannot take the page down. Start over tries to unpublish first, then erases the profile from the phone. If the server cannot be reached, the phone profile is kept so the player can try again.</p>
       <h2>Anonymous counts</h2>
-      <p>The app also sends anonymous usage counts (opens, completed profiles, swipes, saves, and drafted coach emails) with a random install id. A completed profile is counted once and broken out by sport and by the levels they picked. Those counts are not tied to a name, email, phone number, or bio. Daily install ids expire after 40 days. There is no ad SDK and no third-party tracker.</p>
+      <p>The app also sends anonymous usage counts (opens, completed profiles, swipes, saves, and drafted coach emails) with a random install id. A completed profile is counted once and broken out by sport and by the levels they picked. Tapping Notify me on a coming-soon sport adds one to that sport's count. That tally stores the sport only, not a name or the install id. The other counts are not tied to a name, email, phone number, or bio. Daily install ids expire after 40 days. There is no ad SDK and no third-party tracker.</p>
       <h2>What we do not do</h2>
       <p>We do not sell personal information.</p>
       <p><a href="/">Back to CollegeMatch</a></p>

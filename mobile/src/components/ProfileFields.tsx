@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import {
   BUDGET_OPTIONS,
@@ -7,7 +8,8 @@ import {
   type FieldErrors,
   type ProfileDraft,
 } from '../data/profileDraft';
-import { dominantSidePrompt, GENDER_OPTIONS, offeredSports, positionSlash, sportSetup } from '../data/sports';
+import { comingSoonSports, dominantSidePrompt, GENDER_OPTIONS, offeredSports, positionSlash, sportSetup } from '../data/sports';
+import { loadNotifiedSports, trackNotify } from '../data/usage';
 import {
   CAMPUS_LIFE,
   CAMPUS_LIFE_LABEL,
@@ -50,15 +52,27 @@ export function IdentityFields({
   /** Sports that already have programs for the athlete's gender. */
   openSports?: Sport[];
 }) {
+  const [notified, setNotified] = useState<Sport[]>([]);
+  useEffect(() => {
+    void loadNotifiedSports().then(setNotified);
+  }, []);
+  const choices = offeredSports(null).filter((sport) => sport.offered);
+
+  function askNotify(sport: Sport) {
+    if (notified.includes(sport)) return;
+    setNotified((current) => [...current, sport]);
+    trackNotify(sport);
+  }
+
   return (
     <View>
       <FieldAnchor name="sport" invalid={Boolean(errors.sport)}>
       <AppText variant="label">Your sport</AppText>
       <AppText variant="caption" style={styles.help}>
-        Athletes, start here. Women's soccer and women's flag football are open. Another sport can join this list later.
+        Women's soccer and women's flag football are ready. Pick the one you play.
       </AppText>
       <View style={styles.sportGrid}>
-        {offeredSports(draft.sport).map((sport) => {
+        {choices.map((sport) => {
           const selected = draft.sport === sport.id;
           const ready = openSports.includes(sport.id);
           return (
@@ -90,6 +104,43 @@ export function IdentityFields({
               </AppText>
               <AppText variant="caption" color={selected ? '#D5E6DC' : colors.muted}>
                 {ready ? 'Ready' : 'Soon'}
+              </AppText>
+            </Pressable>
+          );
+        })}
+      </View>
+      <AppText variant="label" style={styles.soonLabel}>
+        Coming soon
+      </AppText>
+      <AppText variant="caption" style={styles.help}>
+        These aren't selectable yet. Tap one to say notify me. We count the sport, not your name.
+      </AppText>
+      <View style={styles.soonGrid}>
+        {comingSoonSports().map((sport) => {
+          const asked = notified.includes(sport.id);
+          const kept = draft.sport === sport.id;
+          return (
+            <Pressable
+              key={sport.id}
+              accessibilityRole="button"
+              accessibilityLabel={
+                kept
+                  ? `${sport.label}, saved on this phone`
+                  : asked
+                    ? `${sport.label}, noted`
+                    : `${sport.label}, coming soon. Notify me`
+              }
+              onPress={() => {
+                if (kept) return;
+                askNotify(sport.id);
+              }}
+              style={[styles.soonChip, asked && styles.soonOn, kept && styles.soonKept]}
+            >
+              <AppText variant="caption" color={colors.inkSoft} style={styles.soonName}>
+                {sport.label}
+              </AppText>
+              <AppText variant="caption" color={asked ? colors.greenDark : colors.muted}>
+                {kept ? 'Saved' : asked ? 'Noted' : 'Coming soon'}
               </AppText>
             </Pressable>
           );
@@ -929,15 +980,32 @@ const styles = StyleSheet.create({
   sportCard: {
     width: '48%',
     flexGrow: 1,
+    minHeight: 92,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.line,
     backgroundColor: colors.white,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    gap: 2,
+    paddingHorizontal: 14,
+    paddingVertical: 16,
+    gap: 4,
+    justifyContent: 'center',
   },
   sportOn: { backgroundColor: colors.greenDark, borderColor: colors.greenDark },
+  soonLabel: { marginTop: 8 },
+  soonGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 },
+  soonChip: {
+    width: '31%',
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: '#F7F4EE',
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    gap: 2,
+  },
+  soonOn: { borderColor: '#C9D7CE', backgroundColor: '#EEF4F0' },
+  soonKept: { borderColor: colors.greenDark },
+  soonName: { fontWeight: '600' },
   primaryBlock: { marginTop: 4, marginBottom: 8 },
   league: {
     flexDirection: 'row',
