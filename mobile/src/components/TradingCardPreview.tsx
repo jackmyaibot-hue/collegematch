@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { loadBioStatus } from '../data/publishClient';
 import { featuredLeague, socialCard } from '../data/socialCard';
 import type { BioPhoto } from '../data/photo';
 import type { PlayerProfile } from '../data/types';
@@ -10,21 +11,32 @@ import { colors, radius } from '../theme';
 import { AppText } from './ui';
 
 /**
- * The same feed card Share on social draws: first name, sport, position,
- * class year, club, and a couple of stats. GPA, email, phone, parent
- * contact, NCAA ID, and the school list stay off unless the player turns
- * them on in that flow.
+ * The same feed flyer Share on social draws. GPA is on. Email, phone,
+ * birthday, parent contact, NCAA ID, and street address stay off.
  */
 export function TradingCardPreview({ profile, photo }: { profile: PlayerProfile; photo: BioPhoto | null }) {
+  const [bioUrl, setBioUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    loadBioStatus(profile.id)
+      .then((status) => {
+        if (!cancelled) setBioUrl(status.state === 'approved' ? status.publicUrl : null);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [profile.id]);
   const card = useMemo(
     () =>
       socialCard(profile, {
-        nameStyle: 'first',
-        includeGpa: false,
+        nameStyle: 'full',
+        includeGpa: true,
         stamp: null,
         leagueId: featuredLeague(profile.leagues),
+        bioUrl,
       }),
-    [profile],
+    [profile, bioUrl],
   );
   const [uri, setUri] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);

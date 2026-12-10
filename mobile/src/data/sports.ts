@@ -251,6 +251,14 @@ export function leagueShortList(leagues: LeagueId[], otherLeague = ''): string {
   return names.join(', ');
 }
 
+const HIGH_SCHOOL_LEAGUES = new Set<LeagueId>(['other', 'ff-hs', 'lax-hs', 'mlax-hs']);
+
+/** The high school line when they play a high-school league. A typed league name wins. */
+export function highSchoolName(leagues: LeagueId[] | null | undefined, otherLeague = ''): string {
+  if (!leagues?.some((id) => HIGH_SCHOOL_LEAGUES.has(id))) return '';
+  return otherLeague.trim() || 'High school';
+}
+
 /** Full league names for review and profile, such as "Elite Clubs National League (ECNL)". */
 export function leagueNameList(leagues: LeagueId[], otherLeague = ''): string {
   if (!leagues || leagues.length === 0) return '';

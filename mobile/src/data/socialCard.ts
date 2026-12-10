@@ -1,11 +1,20 @@
 import { formatGpa } from './format';
-import { dominantSideDisplay, leagueById, positionSlash, SPORT_LABEL } from './sports';
-import type { LeagueId, PlayerProfile } from './types';
+import { regionForState, stateName } from './regions';
+import {
+  dominantSideDisplay,
+  highSchoolName,
+  leagueById,
+  positionSlash,
+  showsForty,
+  sideStatLabel,
+  sportChoiceLabel,
+} from './sports';
+import type { HonorsProfile, LeagueId, PlayerProfile } from './types';
 
 /** The public site. Social images link here, not to a player's bio. */
 export const SOCIAL_SITE = 'https://collegematch.expo.app';
 
-export type SocialNameStyle = 'first' | 'initial';
+export type SocialNameStyle = 'full' | 'first' | 'initial';
 
 export const SOCIAL_STAMPS = [
   { id: 'uncommitted', label: 'Uncommitted', lines: ['UNCOMMITTED'] },
@@ -25,14 +34,29 @@ export type SocialCard = {
   position: string;
   gradYear: number;
   club: string;
+  highSchool: string;
   jerseyNumber: number | null;
   league: { id: LeagueId; badge: string } | null;
+  /** Every league badge, featured one first. Empty when she has none. */
+  leagues: string[];
   stats: { label: string; value: string; icon: SocialStatIcon }[];
+  honors: string[];
+  majors: string;
+  home: string;
+  /** Proud-of line, or the fun fact when that is all she wrote. */
+  quote: string;
+  /** Fun fact, when the quote is already the proud-of line. */
+  aside: string;
   gpa: string | null;
   stamp: SocialStampId | null;
   schoolName: string | null;
   schoolColors: [string, string] | null;
+  /** Brand site. The QR uses the public bio, then the highlight, then this. */
   site: string;
+  bioUrl: string | null;
+  highlightUrl: string | null;
+  bioLink: string | null;
+  filmLink: string | null;
 };
 
 const LEAGUE_BADGE: Record<LeagueId, string> = {
@@ -91,18 +115,61 @@ export function matchSchool(
   return { name: hit.schoolName, colors };
 }
 
-/** First name, or first name plus a last initial. Nothing else from the full name. */
+/** Full name, first name, or first name plus a last initial. */
 export function socialName(fullName: string, style: SocialNameStyle): string {
   const parts = fullName.trim().split(/\s+/).filter(Boolean);
-  const first = parts[0] ?? 'Player';
+  if (parts.length === 0) return 'Player';
+  if (style === 'full') return parts.join(' ');
+  const first = parts[0];
   if (style === 'first' || parts.length < 2) return first;
   return `${first} ${parts[parts.length - 1][0].toUpperCase()}.`;
 }
 
+/** A scannable link trimmed for the card. The QR still encodes the full URL. */
+export function shortLink(url: string): string {
+  try {
+    const parsed = new URL(url);
+    const host = parsed.host.replace(/^www\./, '');
+    const path = parsed.pathname === '/' ? '' : parsed.pathname.replace(/\/$/, '');
+    const text = `${host}${path}`;
+    return text.length > 36 ? `${text.slice(0, 34)}…` : text;
+  } catch {
+    return '';
+  }
+}
+
+function httpUrl(value: string): string | null {
+  const trimmed = value.trim();
+  return /^https?:\/\/\S+$/i.test(trimmed) ? trimmed : null;
+}
+
+/** Short honor badges. Contact fields are not part of this list. */
+export function honorBadges(honors: HonorsProfile): string[] {
+  return [
+    honors.valedictorian ? 'Valedictorian' : null,
+    honors.salutatorian ? 'Salutatorian' : null,
+    honors.nationalHonorSociety ? 'NHS' : null,
+    honors.honorRoll ? "Principal's list" : null,
+    honors.asb ? (honors.asbRole.trim() ? `ASB ${honors.asbRole.trim()}` : 'ASB') : null,
+    honors.teamCaptain ? 'Captain' : null,
+    honors.apCourses.trim() ? `${honors.apCourses.trim()} AP` : null,
+    honors.honorsCourses.trim() ? honors.honorsCourses.trim() : null,
+    honors.scholarAthlete.trim() || null,
+    honors.serviceHours.trim() ? `${honors.serviceHours.trim()} service hrs` : null,
+    honors.otherAchievement.trim() || null,
+  ]
+    .filter((item): item is string => Boolean(item))
+    .slice(0, 8);
+}
+
+function seconds(value: number): string {
+  return value.toFixed(2).replace(/\.?0+$/, '');
+}
+
 /**
- * The only fields a social image may show. Email, phone, parent contact, NCAA ID,
- * address, and the school list are not copied onto this object. A school name
- * appears only when she types one for a Committed or Signed stamp.
+ * The only fields a social image may show. Email, phone, birthday, parent or
+ * guardian contact, NCAA ID, and street address are not copied onto this object.
+ * A college name appears only when she types one for a Committed or Signed stamp.
  */
 export function socialCard(
   profile: PlayerProfile,
@@ -113,44 +180,69 @@ export function socialCard(
     schoolName?: string;
     schoolColors?: [string, string] | null;
     leagueId?: LeagueId | null;
+    /** Parent-approved public bio. Omitted when she has not published. */
+    bioUrl?: string | null;
   },
 ): SocialCard {
   const stats: SocialCard['stats'] = [];
-  if (profile.stats.jerseyNumber != null) {
-    stats.push({ label: 'Jersey', value: `#${profile.stats.jerseyNumber}`, icon: 'jersey' });
-  } else {
-    const foot = dominantSideDisplay(profile.sport, profile.stats.dominantSide);
-    if (foot) stats.push({ label: profile.sport === 'soccer' ? 'Foot' : 'Hand', value: foot, icon: 'foot' });
-  }
+  const add = (label: string, value: string, icon: SocialStatIcon) => {
+    const text = value.trim();
+    if (text) stats.push({ label, value: text, icon });
+  };
+  add('Height', profile.stats.height, 'height');
+  if (profile.stats.jerseyNumber != null) add('Jersey', `#${profile.stats.jerseyNumber}`, 'jersey');
+  const foot = dominantSideDisplay(profile.sport, profile.stats.dominantSide);
+  if (foot) add(sideStatLabel(profile.sport), foot, 'foot');
   const years = profile.stats.yearsAtLevel;
-  if (years > 0) stats.push({ label: 'Years', value: years === 1 ? '1 year' : `${years} years`, icon: 'years' });
-  if ((profile.sport === 'flag-football' || profile.sport === 'lacrosse') && profile.stats.fortyYard != null) {
-    stats.push({ label: '40', value: profile.stats.fortyYard.toFixed(2).replace(/\.?0+$/, ''), icon: 'height' });
-  } else if (profile.stats.height) {
-    stats.push({ label: 'Height', value: profile.stats.height, icon: 'height' });
-  }
+  if (years > 0) add(years === 1 ? 'Year' : 'Years', years === 1 ? '1' : String(years), 'years');
+  if (showsForty(profile.sport) && profile.stats.fortyYard != null) add('40', seconds(profile.stats.fortyYard), 'height');
+  if (profile.sport === 'flag-football' && profile.stats.shuttle != null) add('Shuttle', seconds(profile.stats.shuttle), 'height');
+  if (profile.sport === 'flag-football' && profile.stats.vertical != null) add('Vertical', `${profile.stats.vertical}"`, 'height');
   const gpa = options.includeGpa && profile.gpa != null ? formatGpa(profile.gpa, profile.gpaWeighted) : null;
-  const shown = gpa ? [...stats.slice(0, 2), { label: 'GPA', value: gpa, icon: 'gpa' as const }] : stats.slice(0, 3);
+  if (gpa) add('GPA', gpa, 'gpa');
+  if (profile.sat != null) add('SAT', String(profile.sat), 'gpa');
+  if (profile.act != null) add('ACT', String(profile.act), 'gpa');
+  const state = profile.homeState ? stateName(profile.homeState) : '';
+  const region = profile.homeState ? regionForState(profile.homeState) : undefined;
+  const home = state && state !== profile.homeState ? (region ? `${state} · ${region}` : state) : '';
+  if (home) add('Home', home, 'height');
+
   const stamp = options.stamp ?? null;
   const schoolName = stamp === 'committed' || stamp === 'signed' ? (options.schoolName?.trim() ?? '') : '';
   const leagueId = options.leagueId === undefined ? featuredLeague(profile.leagues) : options.leagueId;
+  const leagueIds = options.leagueId === null ? [] : [...profile.leagues];
+  if (leagueId && !leagueIds.includes(leagueId)) leagueIds.unshift(leagueId);
+  const orderedLeagues = leagueId ? [leagueId, ...leagueIds.filter((id) => id !== leagueId)] : leagueIds;
+  const proud = profile.proudOf.trim();
+  const fact = profile.funFact.trim();
+  const bioUrl = httpUrl(options.bioUrl ?? '');
+  const highlightUrl = httpUrl(profile.highlightVideoUrl);
+  const majors = profile.intendedMajors.map((major) => major.trim()).filter(Boolean).slice(0, 4);
   return {
     name: socialName(profile.name, options.nameStyle),
-    sport: profile.sport === 'lacrosse' && profile.sportSide === 'men' ? "Men's lacrosse" : SPORT_LABEL[profile.sport],
-    position:
-      profile.sport === 'lacrosse' && profile.sportSide === 'men'
-        ? `Men's ${positionSlash(profile.positions, profile.primaryPosition)}`
-        : positionSlash(profile.positions, profile.primaryPosition),
+    sport: sportChoiceLabel(profile.sport, profile.sportSide),
+    position: positionSlash(profile.positions, profile.primaryPosition),
     gradYear: profile.gradYear,
     club: profile.clubTeam.trim(),
+    highSchool: highSchoolName(profile.leagues, profile.otherLeague ?? ''),
     jerseyNumber: profile.stats.jerseyNumber,
     league: leagueId ? { id: leagueId, badge: leagueBadge(leagueId) } : null,
-    stats: shown,
+    leagues: orderedLeagues.map((id) => leagueBadge(id)),
+    stats,
+    honors: honorBadges(profile.honors),
+    majors: majors.join(' · '),
+    home,
+    quote: proud || fact,
+    aside: proud && fact ? fact : '',
     gpa,
     stamp,
     schoolName: schoolName || null,
     schoolColors: schoolName && options.schoolColors ? options.schoolColors : null,
     site: SOCIAL_SITE,
+    bioUrl,
+    highlightUrl,
+    bioLink: bioUrl ? shortLink(bioUrl) : null,
+    filmLink: highlightUrl ? shortLink(highlightUrl) : null,
   };
 }
 

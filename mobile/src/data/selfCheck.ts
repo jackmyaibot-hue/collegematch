@@ -865,12 +865,32 @@ async function checkPublishing(): Promise<void> {
   check(emailProviderError({}) == null, 'the email provider should default to the mock sender');
   const quiet = socialCard(strong, { nameStyle: 'first', includeGpa: false });
   const named = socialCard({ ...strong, ncaaId: '1234567890' }, { nameStyle: 'initial', includeGpa: true });
+  const full = socialCard(strong, { nameStyle: 'full', includeGpa: true, bioUrl: 'https://collegematch.expo.app/bio/maya' });
   const quietJson = JSON.stringify(quiet);
-  check(quiet.name === 'Maya' && named.name === 'Maya C.', 'the social name should be a first name or a last initial');
-  check(quiet.gpa == null && named.gpa === '3.6', 'GPA stays off the social image unless the player opts in');
-  check(!quietJson.includes('parent@') && !quietJson.includes('555') && !JSON.stringify(named).includes('1234567890'), 'the social image should hide contact details and the NCAA ID');
-  check(!quietJson.includes('Oregon') && quiet.club === 'Valley United' && quiet.stats.some((stat) => stat.value === '#4'), 'the social image keeps the club and a jersey, not a home address');
-  check(quiet.site === 'https://collegematch.expo.app', 'the social image should link to CollegeMatch, not a private bio');
+  check(quiet.name === 'Maya' && named.name === 'Maya C.' && full.name === 'Maya Chen', 'the social name can be full, a first name, or a last initial');
+  check(quiet.gpa == null && named.gpa === '3.6' && !quiet.stats.some((stat) => stat.label === 'GPA'), 'GPA stays off the social image unless the player opts in');
+  check(
+    !quietJson.includes('parent@') &&
+      !quietJson.includes('555') &&
+      !quietJson.includes('2010-04-12') &&
+      !quietJson.includes('jordan@') &&
+      !JSON.stringify(named).includes('1234567890'),
+    'the social image should hide birthday, email, phone, parent contact, and the NCAA ID',
+  );
+  check(
+    quiet.home.includes('Oregon') && quiet.club === 'Valley United' && quiet.stats.some((stat) => stat.value === '#4'),
+    'the social image keeps the club, jersey, and home state, not a street address',
+  );
+  check(quiet.site === 'https://collegematch.expo.app' && quiet.bioUrl == null, 'without a published bio the card keeps the CollegeMatch site');
+  check(
+    full.bioUrl === 'https://collegematch.expo.app/bio/maya' &&
+      full.bioLink === 'collegematch.expo.app/bio/maya' &&
+      full.filmLink === 'video.example.com/maya-chen',
+    'the card should link the public bio and the highlight video',
+  );
+  check(quiet.stats.some((stat) => stat.label === 'SAT' && stat.value === '1200'), 'a test score should be on the card');
+  check(quiet.honors.includes('Captain') && quiet.majors.includes('Biology') && quiet.quote.includes('hard season'), 'honors, majors, and the proud line should be on the card');
+  check(quiet.position === 'Center back' && quiet.sport === "Women's Soccer", 'the card should name the sport and the position');
   check(quiet.league?.badge === 'ECNL' && quiet.jerseyNumber === 4 && quiet.stamp == null, 'the social card should feature the saved league and jersey');
   check(featuredLeague(['ga', 'ecnl']) === 'ecnl' && leagueBadge('other') === 'HIGH SCHOOL', 'the featured league should be the strongest saved one');
   check(socialCard({ ...strong, leagues: [] }, { nameStyle: 'first', includeGpa: false, leagueId: null }).league == null, 'a missing league should stay off the card until she picks one');
@@ -884,9 +904,9 @@ async function checkPublishing(): Promise<void> {
   check(
     stamped.stamp === 'committed' &&
       stamped.schoolName === 'Florida International University' &&
-      !JSON.stringify(stamped).includes('parent@') &&
-      !JSON.stringify(stamped).includes('Biology'),
-    'a committed stamp can name one school without copying private fields or the school list',
+      stamped.majors.includes('Biology') &&
+      !JSON.stringify(stamped).includes('parent@'),
+    'a committed stamp can name one school without copying parent contact',
   );
   check(
     matchSchool('Florida International', [
