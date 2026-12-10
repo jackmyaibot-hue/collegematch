@@ -192,7 +192,7 @@ export function IdentityFields({
         value={draft.birthdate}
         onChange={(birthdate) => onChange({ birthdate })}
         error={errors.birthdate}
-        hint="Stays on this phone. Used so programs match your class."
+        hint="Optional. Stays on this phone."
       />
       <FieldAnchor name="gender" invalid={Boolean(errors.gender)}>
       <AppText variant="label">Gender</AppText>
@@ -324,7 +324,7 @@ export function SoccerFields({
       <FieldAnchor name="leagues" invalid={Boolean(errors.leagues)}>
         <AppText variant="label">Leagues</AppText>
         <AppText variant="caption" style={styles.help}>
-          Select every league you play in. More than one is fine.
+          Optional. Select every league you play in. More than one is fine.
         </AppText>
         <View style={styles.stack}>
           {setup.leagues.map((league) => {
@@ -987,7 +987,7 @@ export function PreferenceFields({
         keyboardType="email-address"
         placeholder="parent@email.com"
         error={errors.parentEmail}
-        hint="Required. We email a one-time approval link here when you publish a bio. It is also copied on coach emails, and it is not shown on the public page."
+        hint="Needed when you publish a bio, so a parent can approve it. Also copied on coach emails. Not shown on the public page. You can save without it."
       />
     </View>
   );

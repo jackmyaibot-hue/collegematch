@@ -512,7 +512,10 @@ if (northwind) {
 }
 
 const missingParent = validateDraft({ ...draft, parentEmail: '' });
-check(Boolean(missingParent.parentEmail), 'parent email should be required');
+check(!missingParent.parentEmail, 'a blank parent email should still save');
+check(!validateDraft({ ...draft, birthdate: '' }).birthdate, 'a blank birthday should still save');
+check(Boolean(validateDraft({ ...draft, birthdate: '1990-01-01' }).birthdate), 'a birthday outside high school should be rejected');
+check(!validateDraft({ ...draft, leagues: [] }).leagues, 'a blank league list should still save');
 const badParent = validateDraft({ ...draft, parentEmail: 'not-an-email' });
 check(Boolean(badParent.parentEmail), 'parent email should be validated');
 const missingPhone = validateDraft({ ...draft, parentPhone: '' });
@@ -943,6 +946,11 @@ const board = profileCompleteness(quick, false);
 check(board.items.find((item) => item.id === 'sport')?.done === true, 'sport should count as done');
 check(board.items.find((item) => item.id === 'gpa')?.done === false, 'a skipped GPA should stay open on the profile');
 check(board.done < board.total, 'a short setup should not pretend the profile is full');
+const resaved = profileFromDraft(draftFromProfile(quick), quick.id);
+check(
+  resaved.birthdate === '' && resaved.leagues.length === 0 && resaved.parentEmail === '' && resaved.gpa == null && resaved.stats.jerseyNumber == null,
+  'the full editor should save a short profile without a birthday, league, or parent email',
+);
 
 void (async () => {
   await checkPublishing();
