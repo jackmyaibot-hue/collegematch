@@ -127,7 +127,7 @@ export function comparableGpa(gpa: number, weighted: boolean): number {
 
 function academicsScore(profile: PlayerProfile, program: Program): number | null {
   const parts: number[] = [];
-  if (program.academics.avgGpa != null) {
+  if (profile.gpa != null && program.academics.avgGpa != null) {
     const gpa = comparableGpa(profile.gpa, profile.gpaWeighted);
     parts.push(clamp(88 + (gpa - program.academics.avgGpa) * 40, 5, 100));
   }
@@ -142,7 +142,10 @@ function academicsScore(profile: PlayerProfile, program: Program): number | null
   return roundScore(average);
 }
 
-function levelScore(profile: PlayerProfile, program: Program): { score: number; playerHigher: boolean; chosen: boolean } {
+function levelScore(profile: PlayerProfile, program: Program): { score: number | null; playerHigher: boolean; chosen: boolean } {
+  if (!profile.leagues || profile.leagues.length === 0) {
+    return { score: null, playerHigher: false, chosen: false };
+  }
   const diff = playerLevel(profile) - DIVISION_LEVEL[program.division];
   // Peak when the player is only a touch above the program and can contribute.
   const distance = Math.abs(diff - 0.25);
@@ -235,6 +238,7 @@ function rosterMatch(
 }
 
 function leagueName(profile: PlayerProfile): string {
+  if (!profile.leagues || profile.leagues.length === 0) return '';
   return leagueShortList(profile.leagues, profile.otherLeague ?? '');
 }
 
@@ -287,6 +291,9 @@ function factorDetail(
     case 'level': {
       const name = programLevelName(program);
       if (score == null) {
+        if (!profile.leagues || profile.leagues.length === 0) {
+          return `${name} is in the mix. Add a league on your profile and this comparison gets specific.`;
+        }
         return 'This level was left out of the score.';
       }
       if (chosenLevel && score >= 75) {
@@ -303,6 +310,9 @@ function factorDetail(
     case 'size':
       if (program.enrollment == null || program.schoolSize == null || score == null) {
         return 'Enrollment is not published, so this factor was left out of the score.';
+      }
+      if (profile.schoolSizePreference === 'any') {
+        return `${program.enrollment.toLocaleString('en-US')} students. You didn't pick a campus size, so this stays neutral.`;
       }
       if (score >= 80) {
         return `${program.enrollment.toLocaleString('en-US')} students matches the campus size you want.`;

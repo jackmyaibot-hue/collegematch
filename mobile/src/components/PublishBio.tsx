@@ -141,7 +141,9 @@ export function PublishBio({
         they approve. Only you can take it down.
       </AppText>
       {compact ? (
-        <AppText variant="caption">Your photo is on the card above. Tap it to change it.</AppText>
+        <AppText variant="caption">
+          {photo ? 'Your photo is on the card above. Tap it to change it.' : 'Add a photo on the card above. It stays on this phone until you publish.'}
+        </AppText>
       ) : (
         <Pressable accessibilityRole="button" onPress={choosePhoto} style={styles.photoButton}>
           {photo ? (
@@ -181,16 +183,23 @@ export function PublishBio({
       {status?.state === 'approved' ? (
         <AppText variant="caption">Updating hides the page until your parent approves the new version.</AppText>
       ) : null}
+      {!profile.stats.clubCoach.email && !profile.stats.clubCoach.name ? (
+        <AppText variant="caption">Add a club coach so a college coach knows who to call. That name and email go on the public page after a parent approves.</AppText>
+      ) : null}
       {!profile.parentEmail ? (
         <AppText variant="caption" color={colors.rose}>
           Add a parent email in Edit profile before publishing.
+        </AppText>
+      ) : profile.leagues.length === 0 ? (
+        <AppText variant="caption" color={colors.rose}>
+          Add a league in Edit profile before publishing.
         </AppText>
       ) : (
         <Button label={busy ? 'Working…' : publishLabel} onPress={publish} disabled={busy || !status} />
       )}
       {status && status.state !== 'none' ? (
         <Button
-          label={confirmDown ? 'Tap again to unpublish' : 'Unpublish and delete the photo'}
+          label={confirmDown ? 'Tap again to unpublish' : photo ? 'Unpublish and delete the photo' : 'Unpublish'}
           kind="danger"
           onPress={unpublish}
           disabled={busy}

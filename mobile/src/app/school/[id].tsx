@@ -1,15 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FitBars } from '../../components/FitBars';
 import { RankBadge } from '../../components/RankBadge';
 import { AppText, Button, Pill, SampleBanner, StatusPill } from '../../components/ui';
 import { offersMajor, scoreProgram } from '../../data/fitScore';
-import { addDays, effectiveStatus, formatEnrollment, formatLongDate, formatMoney, formatPercent, isoToday, isIsoDate } from '../../data/format';
+import { formatEnrollment, formatLongDate, formatMoney, formatPercent, isoToday, isIsoDate } from '../../data/format';
+import { daysSinceContact, needsFollowUp } from '../../data/outreach';
 import { instagramLinkLabel, instagramProfileUrl, recordLine } from '../../data/poster';
-import { OUTREACH_STATUSES, POSITION_LABEL, STATUS_LABEL, type OutreachStatus } from '../../data/types';
+import { OUTREACH_STATUSES, POSITION_LABEL, STATUS_LABEL, type OutreachStatus, type SavedProgram } from '../../data/types';
 import { openExternal } from '../../lib/links';
 import { useAppState } from '../../state/AppState';
 import { colors, divisionTone, fitTone, radius } from '../../theme';
@@ -24,7 +25,12 @@ export default function SchoolScreen() {
   const id = one(params.id);
   const { profile, programs, recruiting, setOutreach, unsaveProgram, saveProgram } = useAppState();
   const program = programs.find((item) => item.id === id);
-  const [dateDraft, setDateDraft] = useState(recruiting.saved[id]?.followUpDate ?? '');
+  const contactedOn = recruiting.saved[id]?.contactedOn ?? '';
+  const [dateDraft, setDateDraft] = useState(contactedOn);
+  const [noteDraft, setNoteDraft] = useState(recruiting.saved[id]?.note ?? '');
+  useEffect(() => {
+    setDateDraft((current) => (current.trim() === '' ? contactedOn : current));
+  }, [contactedOn]);
 
   if (!profile || !program) {
     return (
@@ -40,15 +46,28 @@ export default function SchoolScreen() {
   const tone = fitTone(fit.total);
   const division = divisionTone(program.division);
   const matchedMajors = profile.intendedMajors.filter((major) => offersMajor(program, major));
-  const status = saved ? effectiveStatus(saved) : null;
+  const status = saved ? saved.status : null;
+  const followUp = saved ? needsFollowUp(saved) : false;
+  const age = saved ? daysSinceContact(saved) : null;
 
   const chooseStatus = async (next: OutreachStatus) => {
-    await setOutreach(program.id, { status: next });
+    const patch: Partial<SavedProgram> = { status: next };
+    if ((next === 'emailed' || next === 'replied' || next === 'visit' || next === 'offer') && !saved?.contactedOn) {
+      patch.contactedOn = isoToday();
+      setDateDraft(isoToday());
+    }
+    await setOutreach(program.id, patch);
   };
 
   const chooseDate = async (iso: string) => {
     setDateDraft(iso);
-    if (isIsoDate(iso)) await setOutreach(program.id, { followUpDate: iso });
+    if (isIsoDate(iso)) await setOutreach(program.id, { contactedOn: iso });
+  };
+
+  const saveNote = async () => {
+    const note = noteDraft.trim();
+    if ((saved?.note ?? '') === note) return;
+    await setOutreach(program.id, { note });
   };
 
   return (
@@ -221,7 +240,15 @@ export default function SchoolScreen() {
         })}
 
         <AppText variant="headline">Outreach</AppText>
-        {status ? <StatusPill status={status} /> : <AppText variant="caption">Not saved yet.</AppText>}
+        {status ? <StatusPill status={status} /> : <AppText variant="caption">Not saved yet. Pick a status and it lands in My Outreach.</AppText>}
+        {followUp && age != null ? (
+          <View style={styles.nudge}>
+            <AppText variant="headline">Time to follow up</AppText>
+            <AppText variant="caption" color={colors.sponsoredInk}>
+              Emailed {age} days ago and still no reply. A short note usually does it.
+            </AppText>
+          </View>
+        ) : null}
         <View style={styles.wrap}>
           {OUTREACH_STATUSES.map((option) => (
             <Pressable
@@ -235,27 +262,14 @@ export default function SchoolScreen() {
             </Pressable>
           ))}
         </View>
-        <AppText variant="label">Follow-up reminder</AppText>
-        <View style={styles.wrap}>
-          {[
-            ['In 3 days', addDays(isoToday(), 3)],
-            ['In 1 week', addDays(isoToday(), 7)],
-            ['In 2 weeks', addDays(isoToday(), 14)],
-          ].map(([label, iso]) => (
-            <Pressable key={label} onPress={() => chooseDate(iso)} style={styles.statusChip}>
-              <AppText variant="caption" color={colors.ink} style={styles.statusText}>
-                {label}
-              </AppText>
-            </Pressable>
-          ))}
-        </View>
+        <AppText variant="label">Date contacted</AppText>
         <TextInput
           value={dateDraft}
           onChangeText={setDateDraft}
           onBlur={() => {
-            if (isIsoDate(dateDraft)) chooseDate(dateDraft);
+            if (isIsoDate(dateDraft)) void chooseDate(dateDraft);
           }}
-          placeholder="2026-11-02"
+          placeholder="YYYY-MM-DD"
           autoCapitalize="none"
           style={styles.realInput}
           placeholderTextColor={colors.muted}
@@ -265,11 +279,21 @@ export default function SchoolScreen() {
             Use the form YYYY-MM-DD.
           </AppText>
         ) : null}
-        {saved?.followUpDate ? (
-          <AppText variant="caption">Reminder set for {formatLongDate(saved.followUpDate)}.</AppText>
+        {saved?.contactedOn ? (
+          <AppText variant="caption">Contacted {formatLongDate(saved.contactedOn)}.</AppText>
         ) : (
-          <AppText variant="caption">No reminder yet. Sending an email sets one a week out.</AppText>
+          <AppText variant="caption">Opening a coach email sets this to today and marks the school Emailed.</AppText>
         )}
+        <AppText variant="label">Note</AppText>
+        <TextInput
+          value={noteDraft}
+          onChangeText={setNoteDraft}
+          onBlur={() => void saveNote()}
+          placeholder="Optional. What you sent, or what they said."
+          multiline
+          style={[styles.realInput, styles.noteInput]}
+          placeholderTextColor={colors.muted}
+        />
 
         {saved ? (
           <Button label="Remove from saved" kind="danger" onPress={() => unsaveProgram(program.id).then(() => router.back())} />
@@ -325,6 +349,8 @@ const styles = StyleSheet.create({
   },
   statusChipOn: { backgroundColor: colors.greenDark, borderColor: colors.greenDark },
   statusText: { fontFamily: 'Outfit_600SemiBold' },
+  nudge: { backgroundColor: '#FDE8C8', borderRadius: radius.md, padding: 12, gap: 4 },
+  noteInput: { minHeight: 88, textAlignVertical: 'top' },
   fact: {
     width: '47%',
     backgroundColor: colors.white,

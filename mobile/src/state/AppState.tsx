@@ -94,6 +94,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         savedAt: new Date().toISOString(),
         status: 'not_contacted',
         followUpDate: null,
+        contactedOn: null,
+        note: '',
         coachId: null,
         subject: null,
         body: null,
@@ -169,20 +171,27 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         savedAt: new Date().toISOString(),
         status: 'not_contacted',
         followUpDate: null,
+        contactedOn: null,
+        note: '',
         coachId: null,
         subject: null,
         body: null,
       };
-      let followUpDate = patch.followUpDate === undefined ? current.followUpDate : patch.followUpDate;
-      const status = patch.status ?? current.status;
-      if (status === 'follow_up_due' && !followUpDate) followUpDate = isoToday();
+      const followUpDate = patch.followUpDate === undefined ? current.followUpDate : patch.followUpDate;
+      let status = patch.status ?? current.status;
+      if ((status as string) === 'follow_up_due') status = 'emailed';
+      let contactedOn = patch.contactedOn === undefined ? current.contactedOn : patch.contactedOn;
+      if ((status === 'emailed' || status === 'replied' || status === 'visit' || status === 'offer') && !contactedOn) {
+        contactedOn = isoToday();
+      }
+      const note = (patch.note === undefined ? current.note : patch.note).trim().slice(0, 400);
       const { [programId]: _ignored, ...passed } = recruiting.passed;
       await persist({
         ...recruiting,
         passed,
         saved: {
           ...recruiting.saved,
-          [programId]: { ...current, ...patch, status, followUpDate },
+          [programId]: { ...current, ...patch, status, followUpDate, contactedOn, note },
         },
       });
     },

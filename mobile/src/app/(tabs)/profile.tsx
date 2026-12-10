@@ -13,7 +13,9 @@ import {
   PreferenceFields,
   SoccerFields,
 } from '../../components/ProfileFields';
+import { ProfileCompleteness } from '../../components/ProfileCompleteness';
 import { PublishBio } from '../../components/PublishBio';
+import { TradingCardPreview } from '../../components/TradingCardPreview';
 import { AppText, Button, SampleBanner } from '../../components/ui';
 import { PRIVACY_LINE } from '../../copy';
 import { openPrivacyPolicy } from '../../lib/links';
@@ -185,7 +187,7 @@ export default function ProfileScreen() {
             )}
           </Pressable>
           <View style={styles.headerCopy}>
-            <AppText variant="title">{profile.name}</AppText>
+            <AppText variant="title">{profile.name.trim() || 'Your profile'}</AppText>
             <AppText variant="body">
               {sportChoiceLabel(profile.sport, profile.sportSide)} · {positionSlash(profile.positions, profile.primaryPosition)}
             </AppText>
@@ -199,6 +201,12 @@ export default function ProfileScreen() {
             ) : null}
           </View>
         </View>
+        <TradingCardPreview profile={profile} photo={photo} />
+        <View style={styles.stats}>
+          <Stat label="Saved" value={String(saved)} />
+          <Stat label="Passed" value={String(passed)} />
+        </View>
+        <ProfileCompleteness profile={profile} />
 
         {editing ? (
           <View style={styles.form}>
@@ -306,20 +314,6 @@ export default function ProfileScreen() {
                 { label: 'Budget', value: profile.budget.label },
               ]}
             />
-
-            <View style={styles.section}>
-              <AppText variant="headline">Trading card</AppText>
-              <View style={styles.sectionCard}>
-                <AppText variant="body">
-                  Share on social builds a card you can post. It uses your first name, photo, and the stats above. It leaves
-                  out your email, phone, parent contact, and NCAA ID.
-                </AppText>
-                <View style={styles.stats}>
-                  <Stat label="Saved" value={String(saved)} />
-                  <Stat label="Passed" value={String(passed)} />
-                </View>
-              </View>
-            </View>
           </View>
         )}
 
@@ -520,7 +514,7 @@ const styles = StyleSheet.create({
   sectionCard: { backgroundColor: colors.white, borderRadius: radius.lg, padding: 14, gap: 12 },
   row: { gap: 2 },
   form: { marginTop: 18, gap: 8 },
-  stats: { flexDirection: 'row', gap: 8 },
+  stats: { flexDirection: 'row', gap: 8, marginTop: 4 },
   stat: { flex: 1, backgroundColor: colors.bg, borderRadius: radius.md, padding: 12 },
   statLabel: { marginBottom: 4 },
   how: { marginTop: 28, marginBottom: 18, gap: 8 },

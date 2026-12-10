@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, Button, Chip, TextField } from '../components/ui';
-import { loadLocalPhoto } from '../data/publishClient';
+import { loadBioStatus, loadLocalPhoto } from '../data/publishClient';
 import type { BioPhoto } from '../data/photo';
 import {
   featuredLeague,
@@ -28,8 +28,9 @@ export default function SocialScreen() {
   const [photo, setPhoto] = useState<BioPhoto | null>(null);
   const [prepared, setPrepared] = useState<PreparedPhoto | null>(null);
   const [photoNote, setPhotoNote] = useState<string | null>(null);
-  const [nameStyle, setNameStyle] = useState<SocialNameStyle>('first');
-  const [includeGpa, setIncludeGpa] = useState(false);
+  const [nameStyle, setNameStyle] = useState<SocialNameStyle>('full');
+  const [includeGpa, setIncludeGpa] = useState(true);
+  const [bioUrl, setBioUrl] = useState<string | null>(null);
   const [stamp, setStamp] = useState<SocialStampId | null>(null);
   const [schoolText, setSchoolText] = useState('');
   const [leagueId, setLeagueId] = useState<LeagueId | null>(profile ? featuredLeague(profile.leagues) : null);
@@ -45,6 +46,11 @@ export default function SocialScreen() {
     loadLocalPhoto(profile.id)
       .then((stored) => {
         if (!cancelled) setPhoto(stored);
+      })
+      .catch(() => undefined);
+    loadBioStatus(profile.id)
+      .then((status) => {
+        if (!cancelled) setBioUrl(status.state === 'approved' ? status.publicUrl : null);
       })
       .catch(() => undefined);
     return () => {
@@ -100,8 +106,33 @@ export default function SocialScreen() {
         schoolName: school.name,
         schoolColors: school.colors,
         leagueId,
+        bioUrl,
       })
     : null;
+
+  const cardKey = card
+    ? [
+        card.name,
+        card.sport,
+        card.position,
+        card.gradYear,
+        card.club,
+        card.highSchool,
+        card.home,
+        card.gpa,
+        card.quote,
+        card.aside,
+        card.majors,
+        card.bioUrl,
+        card.highlightUrl,
+        card.leagues.join(','),
+        card.honors.join(','),
+        card.stats.map((stat) => `${stat.label}:${stat.value}`).join(','),
+        card.stamp,
+        card.schoolName,
+        card.schoolColors?.[0] ?? '',
+      ].join('|')
+    : '';
 
   useEffect(() => {
     if (!profile || !card || !prepared) return;
@@ -123,7 +154,7 @@ export default function SocialScreen() {
     return () => {
       cancelled = true;
     };
-  }, [profile, prepared, card?.name, card?.stamp, card?.schoolName, card?.schoolColors?.[0], card?.league?.id, card?.gpa, nameStyle, includeGpa]);
+  }, [profile, prepared, cardKey]);
 
   if (!profile || !card) return null;
   const needsLeague = profile.leagues.length === 0;
@@ -159,14 +190,16 @@ export default function SocialScreen() {
       <AppText variant="body">A picture you can post yourself. It does not need a parent's approval.</AppText>
       <View style={styles.note}>
         <AppText variant="caption">
-          This stays on your phone until you save or share it. It shows your first name, photo, sport, position, class
-          year, club, league, and a couple of stats. It leaves out your email, phone, parent contact, NCAA ID, address,
-          and school list. A school name is added only if you type one on a Committed or Signed stamp. GPA is included
-          only if you turn it on. The link opens CollegeMatch, not your private bio.
+          This stays on your phone until you save or share it. It uses your photo, name, sport, positions, class
+          year, club, high school, leagues, measurables, grades, honors, and home state. GPA is on unless you turn it
+          off. It leaves out your email, phone, birthday, parent contact, NCAA ID, and street address. A school name is
+          added only if you type one on a Committed or Signed stamp. The QR opens your public bio after a parent
+          approves it, or your highlight video.
         </AppText>
       </View>
       <AppText variant="label">Name on the image</AppText>
       <View style={styles.row}>
+        <Chip label="Full name" selected={nameStyle === 'full'} onPress={() => setNameStyle('full')} />
         <Chip label="First name" selected={nameStyle === 'first'} onPress={() => setNameStyle('first')} />
         <Chip label="First and last initial" selected={nameStyle === 'initial'} onPress={() => setNameStyle('initial')} />
       </View>
@@ -199,7 +232,9 @@ export default function SocialScreen() {
         </AppText>
       ) : (
         <AppText variant="caption" style={styles.help}>
-          {card.league ? `${card.league.badge} is on the card, next to ${card.club || 'your club'}.` : 'Pick a league for the badge.'}
+          {card.leagues.length
+            ? `${card.leagues.join(', ')} ${card.leagues.length === 1 ? 'is' : 'are'} on the card. The one you pick is featured.`
+            : 'Pick a league for the badge.'}
         </AppText>
       )}
       <View style={styles.row}>
@@ -272,7 +307,7 @@ const styles = StyleSheet.create({
   section: { marginTop: 16 },
   help: { marginTop: 6, marginBottom: 8 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8, marginBottom: 8 },
-  preview: { marginTop: 16, gap: 8 },
-  image: { width: '78%', maxWidth: 320, backgroundColor: colors.greenDark, borderRadius: radius.md },
+  preview: { marginTop: 16, gap: 8, alignItems: 'center' },
+  image: { width: '78%', maxWidth: 320, alignSelf: 'center', backgroundColor: colors.greenDark, borderRadius: radius.md },
   waiting: { alignItems: 'center', justifyContent: 'center', padding: 16 },
 });

@@ -1,13 +1,17 @@
 import { buildDeck } from './deck';
 import { buildIntroEmail, buildMailto, MAILTO_URL_LIMIT, mailtoUrl } from './email';
 import { buildResumePdf, resumeSections } from './resumePdf';
-import { effectiveStatus, emptyRecruiting, formatGpa } from './format';
+import { emptyRecruiting, formatGpa } from './format';
+import { academicBand, passesFilters, readMatch, reasonLine } from './matches';
+import { needsFollowUp, normalizeSaved } from './outreach';
+import { profileCompleteness } from './completeness';
+import { buildQuickProfile } from './quickProfile';
 import { comparableGpa, FIT_FACTORS, scoreProgram } from './fitScore';
 import { instagramProfileUrl } from './poster';
 import { canonicalHeight, splitHeight } from './height';
-import { draftFromProfile, profileFromDraft, validateDraft, type ProfileDraft } from './profileDraft';
+import { ageOn, draftFromProfile, profileFromDraft, togglePosition, validateDraft, type ProfileDraft } from './profileDraft';
 import { regionForState } from './regions';
-import { leagueNameList, migrateGender, programMatchesAthlete } from './sports';
+import { leagueNameList, migrateGender, programMatchesAthlete, sportSetup } from './sports';
 import { REAL_PROGRAMS } from './providers/realCatalog';
 import { featuredLeague, leagueBadge, matchSchool, socialCard } from './socialCard';
 import { approveBio, bioStatus, previewBio, publicBio, publishBio, TOKEN_TTL_MS, unpublishBio } from '../server/bio';
@@ -258,47 +262,70 @@ check(
 );
 check(!leagueNameList(['ecnl', 'other']).toLowerCase().includes('ecnl, high school'), 'league list should not use the short high school form');
 
-const due = effectiveStatus(
+const due = normalizeSaved(
   {
     programId: 'northwind',
     savedAt: '2026-10-01T00:00:00.000Z',
     status: 'emailed',
-    followUpDate: '2026-10-01',
+    contactedOn: '2026-10-01',
+    followUpDate: null,
+    note: '',
     coachId: null,
     subject: null,
     body: null,
   },
-  '2026-10-09',
+  'northwind',
 );
-check(due === 'follow_up_due', 'past follow-up should be due');
+check(needsFollowUp(due, '2026-10-11'), 'an email from 10 days ago should need a follow-up');
+check(!needsFollowUp(due, '2026-10-10'), '9 days should stay off the follow-up list');
 
-const stillWaiting = effectiveStatus(
+const stillWaiting = normalizeSaved(
   {
     programId: 'northwind',
     savedAt: '2026-10-01T00:00:00.000Z',
     status: 'emailed',
-    followUpDate: '2026-10-20',
+    contactedOn: '2026-10-05',
+    followUpDate: null,
+    note: 'Sent the film link',
     coachId: null,
     subject: null,
     body: null,
   },
-  '2026-10-09',
+  'northwind',
 );
-check(stillWaiting === 'emailed', 'future follow-up should stay emailed');
+check(!needsFollowUp(stillWaiting, '2026-10-09'), 'a fresh email should stay emailed');
+check(stillWaiting.note === 'Sent the film link', 'outreach notes should be kept');
 
-const replied = effectiveStatus(
+const replied = normalizeSaved(
   {
     programId: 'northwind',
     savedAt: '2026-10-01T00:00:00.000Z',
     status: 'replied',
+    contactedOn: '2026-10-01',
     followUpDate: '2026-10-01',
+    note: '',
     coachId: null,
     subject: null,
     body: null,
   },
-  '2026-10-09',
+  'northwind',
 );
-check(replied === 'replied', 'replied should not flip back to follow-up due');
+check(!needsFollowUp(replied, '2026-10-20'), 'a reply should not be nudged as a follow-up');
+
+const legacy = normalizeSaved(
+  {
+    programId: 'northwind',
+    savedAt: '2026-10-01T00:00:00.000Z',
+    status: 'follow_up_due' as never,
+    followUpDate: '2026-10-08',
+    coachId: null,
+    subject: null,
+    body: null,
+  },
+  'northwind',
+);
+check(legacy.status === 'emailed' && legacy.contactedOn === '2026-10-01', 'an old follow-up reminder should become an emailed date');
+check(needsFollowUp(legacy, '2026-10-11'), 'that legacy email should be due after 10 days');
 
 const draft: ProfileDraft = {
   name: 'Maya Chen',
@@ -485,7 +512,18 @@ if (northwind) {
 }
 
 const missingParent = validateDraft({ ...draft, parentEmail: '' });
-check(Boolean(missingParent.parentEmail), 'parent email should be required');
+check(!missingParent.parentEmail, 'a blank parent email should still save');
+check(Boolean(validateDraft({ ...draft, parentEmail: 'not-an-email' }).parentEmail), 'a bad parent email should be rejected');
+check(Boolean(validateDraft({ ...draft, name: '' }).name), 'a blank name should be rejected');
+check(Boolean(validateDraft({ ...draft, birthdate: '' }).birthdate), 'a blank birthday should be rejected');
+check(Boolean(validateDraft({ ...draft, birthdate: '1990-01-01' }).birthdate), 'a birthday outside high school should be rejected');
+check(Boolean(validateDraft({ ...draft, birthdate: '2004-01-01' }).birthdate), 'a birthday that misses the class year should be rejected');
+check(!validateDraft({ ...draft, leagues: [] }).leagues, 'a blank league list should still save');
+check(Boolean(validateDraft({ ...draft, clubTeam: '' }).clubTeam), 'a blank club should be rejected');
+check(Boolean(validateDraft({ ...draft, jerseyNumber: '' }).jerseyNumber), 'a blank jersey should be rejected');
+check(Boolean(validateDraft({ ...draft, dominantSide: null }).dominantSide), 'a blank dominant side should be rejected');
+check(Boolean(validateDraft({ ...draft, gpa: '' }).gpa), 'a blank GPA should be rejected in the editor');
+check(Boolean(validateDraft({ ...draft, intendedMajors: [], customMajor: '' }).intendedMajors), 'majors should be required in the editor');
 const badParent = validateDraft({ ...draft, parentEmail: 'not-an-email' });
 check(Boolean(badParent.parentEmail), 'parent email should be validated');
 const missingPhone = validateDraft({ ...draft, parentPhone: '' });
@@ -827,12 +865,32 @@ async function checkPublishing(): Promise<void> {
   check(emailProviderError({}) == null, 'the email provider should default to the mock sender');
   const quiet = socialCard(strong, { nameStyle: 'first', includeGpa: false });
   const named = socialCard({ ...strong, ncaaId: '1234567890' }, { nameStyle: 'initial', includeGpa: true });
+  const full = socialCard(strong, { nameStyle: 'full', includeGpa: true, bioUrl: 'https://collegematch.expo.app/bio/maya' });
   const quietJson = JSON.stringify(quiet);
-  check(quiet.name === 'Maya' && named.name === 'Maya C.', 'the social name should be a first name or a last initial');
-  check(quiet.gpa == null && named.gpa === '3.6', 'GPA stays off the social image unless the player opts in');
-  check(!quietJson.includes('parent@') && !quietJson.includes('555') && !JSON.stringify(named).includes('1234567890'), 'the social image should hide contact details and the NCAA ID');
-  check(!quietJson.includes('Oregon') && quiet.club === 'Valley United' && quiet.stats.some((stat) => stat.value === '#4'), 'the social image keeps the club and a jersey, not a home address');
-  check(quiet.site === 'https://collegematch.expo.app', 'the social image should link to CollegeMatch, not a private bio');
+  check(quiet.name === 'Maya' && named.name === 'Maya C.' && full.name === 'Maya Chen', 'the social name can be full, a first name, or a last initial');
+  check(quiet.gpa == null && named.gpa === '3.6' && !quiet.stats.some((stat) => stat.label === 'GPA'), 'GPA stays off the social image unless the player opts in');
+  check(
+    !quietJson.includes('parent@') &&
+      !quietJson.includes('555') &&
+      !quietJson.includes('2010-04-12') &&
+      !quietJson.includes('jordan@') &&
+      !JSON.stringify(named).includes('1234567890'),
+    'the social image should hide birthday, email, phone, parent contact, and the NCAA ID',
+  );
+  check(
+    quiet.home.includes('Oregon') && quiet.club === 'Valley United' && quiet.stats.some((stat) => stat.value === '#4'),
+    'the social image keeps the club, jersey, and home state, not a street address',
+  );
+  check(quiet.site === 'https://collegematch.expo.app' && quiet.bioUrl == null, 'without a published bio the card keeps the CollegeMatch site');
+  check(
+    full.bioUrl === 'https://collegematch.expo.app/bio/maya' &&
+      full.bioLink === 'collegematch.expo.app/bio/maya' &&
+      full.filmLink === 'video.example.com/maya-chen',
+    'the card should link the public bio and the highlight video',
+  );
+  check(quiet.stats.some((stat) => stat.label === 'SAT' && stat.value === '1200'), 'a test score should be on the card');
+  check(quiet.honors.includes('Captain') && quiet.majors.includes('Biology') && quiet.quote.includes('hard season'), 'honors, majors, and the proud line should be on the card');
+  check(quiet.position === 'Center back' && quiet.sport === "Women's Soccer", 'the card should name the sport and the position');
   check(quiet.league?.badge === 'ECNL' && quiet.jerseyNumber === 4 && quiet.stamp == null, 'the social card should feature the saved league and jersey');
   check(featuredLeague(['ga', 'ecnl']) === 'ecnl' && leagueBadge('other') === 'HIGH SCHOOL', 'the featured league should be the strongest saved one');
   check(socialCard({ ...strong, leagues: [] }, { nameStyle: 'first', includeGpa: false, leagueId: null }).league == null, 'a missing league should stay off the card until she picks one');
@@ -846,9 +904,9 @@ async function checkPublishing(): Promise<void> {
   check(
     stamped.stamp === 'committed' &&
       stamped.schoolName === 'Florida International University' &&
-      !JSON.stringify(stamped).includes('parent@') &&
-      !JSON.stringify(stamped).includes('Biology'),
-    'a committed stamp can name one school without copying private fields or the school list',
+      stamped.majors.includes('Biology') &&
+      !JSON.stringify(stamped).includes('parent@'),
+    'a committed stamp can name one school without copying parent contact',
   );
   check(
     matchSchool('Florida International', [
@@ -860,6 +918,95 @@ async function checkPublishing(): Promise<void> {
     'school colors should come only from a verified program match',
   );
 }
+
+if (northwind) {
+  const explained = readMatch(strong, northwind);
+  check(explained.reasons.includes('Your state'), 'a home-state school should say so');
+  check(explained.reasons.includes('D1'), 'the division should be named');
+  check(explained.reasons.includes('strong academic fit'), 'GPA near the school average should be a strong fit');
+  check(explained.reasons.includes('large campus'), 'a matching size should be named');
+  check(reasonLine(explained).includes(' · '), 'reasons should read as a short line');
+  const bare = {
+    ...northwind,
+    schoolSize: null,
+    enrollment: null,
+    academics: { avgGpa: null, avgSat: null, avgAct: null },
+  };
+  const gpaOnly = { ...strong, sat: null, act: null, gpa: 3.8, schoolSizePreference: 'any' as const };
+  const quiet = readMatch(gpaOnly, bare);
+  check(quiet.academic == null && academicBand(gpaOnly, bare) == null, 'a GPA should not be compared when the school has no GPA');
+  check(!quiet.reasons.some((reason) => /academic|campus/i.test(reason)), 'missing size and GPA should stay out of the reason line');
+  check(
+    !passesFilters(gpaOnly, bare, { divisions: [], regions: [], states: [], sizes: ['large'], academic: 'any' }),
+    'a size filter should hide schools with no enrollment',
+  );
+  check(
+    passesFilters(strong, northwind, { divisions: ['NCAA D1'], regions: ['West'], states: ['OR'], sizes: ['large'], academic: 'strong' }),
+    'Northwind should pass a D1, West, Oregon, large, strong filter',
+  );
+}
+check(REAL_PROGRAMS.every((program) => program.academics.avgGpa == null), 'the real catalog should not invent a typical GPA');
+check(
+  REAL_PROGRAMS.some((program) => program.academics.avgSat != null || program.academics.avgAct != null),
+  'the real catalog should keep Scorecard test averages',
+);
+check(
+  REAL_PROGRAMS.every(
+    (program) => program.enrollment == null || program.schoolSize != null,
+  ),
+  'enrollment should be the source of school size',
+);
+const firstSpot = togglePosition({ positions: [], primaryPosition: null }, 'CB');
+check(firstSpot.positions[0] === 'CB' && firstSpot.primaryPosition === 'CB', 'the first position pick should become primary');
+const secondSpot = togglePosition(firstSpot, 'ST');
+check(
+  secondSpot.positions.join(',') === 'CB,ST' && secondSpot.primaryPosition === 'CB',
+  'another position should stay secondary',
+);
+const droppedPrimary = togglePosition(secondSpot, 'CB');
+check(droppedPrimary.primaryPosition === 'ST' && droppedPrimary.positions.join(',') === 'ST', 'removing the primary should promote the next spot');
+check(sportSetup('soccer').positions.length > 1, 'soccer should offer more than one position');
+check(sportSetup('flag-football').positions.length > 1, 'flag football should offer more than one position');
+check(sportSetup('lacrosse', 'women').positions.length > 1, "women's lacrosse should offer more than one position");
+check(
+  sportSetup('lacrosse', 'men').positions.some((item) => item.id === 'FOGO') && sportSetup('lacrosse', 'men').positions.length > 1,
+  "men's lacrosse should offer faceoff and more than one position",
+);
+const quick = buildQuickProfile({
+  name: 'Alex Rivera',
+  birthdate: '2011-03-04',
+  gender: 'male',
+  sport: 'lacrosse',
+  sportSide: 'men',
+  positions: ['FOGO', 'MID'],
+  primaryPosition: 'FOGO',
+  gradYear: 2029,
+  homeState: 'CA',
+  regions: [],
+  gpa: null,
+  clubTeam: 'Prime Stick',
+  bio: '',
+});
+check(
+  quick.name === 'Alex Rivera' &&
+    quick.birthdate === '2011-03-04' &&
+    quick.gender === 'male' &&
+    quick.sportSide === 'men' &&
+    quick.primaryPosition === 'FOGO' &&
+    quick.positions.join(',') === 'FOGO,MID' &&
+    quick.clubTeam === 'Prime Stick',
+  'a men’s lacrosse setup should keep the name, birthday, club, positions, and primary',
+);
+check(quick.gpa == null && quick.leagues.length === 0, 'skipped GPA and league should stay empty');
+check(ageOn('2010-04-12', '2028-06-01') === 18, 'age should count the birthday');
+check(quick.preferredRegions.includes('West') && quick.openToAllLevels, 'a home state should set the region and leave divisions open');
+const board = profileCompleteness(quick, false);
+check(board.items.find((item) => item.id === 'sport')?.done === true, 'sport should count as done');
+check(board.items.find((item) => item.id === 'gpa')?.done === false, 'a skipped GPA should stay open on the profile');
+check(board.done < board.total, 'a short setup should not pretend the profile is full');
+const gaps = validateDraft(draftFromProfile(quick));
+check(Boolean(gaps.jerseyNumber && gaps.dominantSide && gaps.gpa && gaps.intendedMajors), 'the editor should highlight fields the short setup left empty');
+check(!gaps.name && !gaps.birthdate && !gaps.clubTeam && !gaps.leagues && !gaps.parentEmail, 'name, birthday, and club should pass, and leagues plus parent email stay optional');
 
 void (async () => {
   await checkPublishing();

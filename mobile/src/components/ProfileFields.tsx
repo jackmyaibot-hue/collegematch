@@ -5,6 +5,7 @@ import {
   BUDGET_OPTIONS,
   GRAD_YEARS,
   MAJOR_SUGGESTIONS,
+  togglePosition,
   type FieldErrors,
   type ProfileDraft,
 } from '../data/profileDraft';
@@ -192,7 +193,7 @@ export function IdentityFields({
         value={draft.birthdate}
         onChange={(birthdate) => onChange({ birthdate })}
         error={errors.birthdate}
-        hint="Stays on this phone. Used so programs match your class."
+        hint="Stays on this phone. It should line up with your class year."
       />
       <FieldAnchor name="gender" invalid={Boolean(errors.gender)}>
       <AppText variant="label">Gender</AppText>
@@ -235,16 +236,6 @@ export function IdentityFields({
       />
     </View>
   );
-}
-
-function togglePosition(draft: ProfileDraft, position: Position): Partial<ProfileDraft> {
-  const has = draft.positions.includes(position);
-  const positions = has ? draft.positions.filter((item) => item !== position) : [...draft.positions, position];
-  let primary = draft.primaryPosition;
-  if (!has && positions.length === 1) primary = position;
-  if (has && primary === position) primary = positions[0] ?? null;
-  if (primary && !positions.includes(primary)) primary = positions[0] ?? null;
-  return { positions, primaryPosition: primary };
 }
 
 export function SoccerFields({
@@ -324,7 +315,7 @@ export function SoccerFields({
       <FieldAnchor name="leagues" invalid={Boolean(errors.leagues)}>
         <AppText variant="label">Leagues</AppText>
         <AppText variant="caption" style={styles.help}>
-          Select every league you play in. More than one is fine.
+          Optional. Select every league you play in. More than one is fine.
         </AppText>
         <View style={styles.stack}>
           {setup.leagues.map((league) => {
@@ -987,7 +978,7 @@ export function PreferenceFields({
         keyboardType="email-address"
         placeholder="parent@email.com"
         error={errors.parentEmail}
-        hint="Required. We email a one-time approval link here when you publish a bio. It is also copied on coach emails, and it is not shown on the public page."
+        hint="Needed when you publish a bio, so a parent can approve it. Also copied on coach emails. Not shown on the public page. You can save without it."
       />
     </View>
   );

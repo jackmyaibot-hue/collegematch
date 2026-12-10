@@ -1,6 +1,6 @@
 import { acceptPhoto, type BioPhoto } from '../data/photo';
 import { stateName } from '../data/regions';
-import { dominantSideDisplay, leagueShortList, positionSlash, sideStatLabel, SPORT_LABEL, yearsStatLabel } from '../data/sports';
+import { dominantSideDisplay, leagueShortList, positionSlash, sideStatLabel, sportChoiceLabel, yearsStatLabel } from '../data/sports';
 import { LEAGUE_IDS, POSITIONS, SPORTS, type LeagueId, type PlayerProfile, type Position, type Sport } from '../data/types';
 import { passwordsMatch } from './usage';
 import { randomId, sha256Hex } from './crypto';
@@ -48,12 +48,19 @@ export type BioSnapshot = {
   vertical?: string;
   height: string;
   gpa: string;
+  sat?: string;
+  act?: string;
   homeState: string;
+  region?: string;
+  highSchool?: string;
   majors: string;
   honors: string;
+  honorBadges?: string[];
   proudOf: string;
   funFact: string;
   highlightUrl: string;
+  /** Club coach name, email, and phone the player chose to publish. Parent email stays off this page. */
+  clubCoach?: string;
   colleges: BioCollege[];
 };
 
@@ -171,9 +178,13 @@ function snapshotFrom(body: Record<string, unknown>): BioSnapshot {
     : [];
   const colleges = Array.isArray(body.colleges) ? body.colleges.slice(0, 24).flatMap(readCollege) : [];
   const highlight = cleanText(body.highlightUrl, 300);
+  const programSide = body.sportSide === 'men' || body.sportSide === 'women' ? body.sportSide : null;
+  const badges = Array.isArray(body.honorBadges)
+    ? body.honorBadges.map((item) => cleanText(item, 40)).filter((item) => item.length >= 2).slice(0, 8)
+    : [];
   return {
     name,
-    sportLabel: SPORT_LABEL[sport as Sport],
+    sportLabel: sportChoiceLabel(sport as Sport, programSide),
     position: positionSlash(positions, primary),
     gradYear,
     club: cleanText(body.club, 80),
@@ -188,14 +199,26 @@ function snapshotFrom(body: Record<string, unknown>): BioSnapshot {
     vertical: sport === 'flag-football' ? measurable(body.vertical, 10, 50, 0) : '',
     height: cleanText(body.height, 20),
     gpa: cleanText(body.gpa, 24),
+    sat: scoreText(body.sat, 400, 1600),
+    act: scoreText(body.act, 1, 36),
     homeState: homeLabel,
+    region: cleanText(body.region, 40),
+    highSchool: cleanText(body.highSchool, 80),
     majors: majors.join(', '),
     honors: cleanText(body.honors, 240),
+    honorBadges: badges,
     proudOf: cleanText(body.proudOf, 240),
     funFact: cleanText(body.funFact, 240),
     highlightUrl: /^https?:\/\/\S+$/i.test(highlight) ? highlight : '',
+    clubCoach: cleanText(body.clubCoach, 180),
     colleges,
   };
+}
+
+function scoreText(value: unknown, min: number, max: number): string {
+  const number = typeof value === 'number' ? value : Number(value);
+  if (!Number.isInteger(number) || number < min || number > max) return '';
+  return String(number);
 }
 
 function readCollege(value: unknown): BioCollege[] {

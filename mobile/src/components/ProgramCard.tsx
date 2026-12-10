@@ -117,6 +117,24 @@ export function ProgramCard({
             ) : null}
           </View>
 
+          {headCoach ? (
+            <View style={[styles.snapshot, { borderLeftColor: accent }]}>
+              <View style={styles.coachRow}>
+                {program.coachPortrait != null ? (
+                  <Image source={coachPortrait(program.coachPortrait)} style={styles.coachPhoto} />
+                ) : null}
+                <View style={styles.coachCopy}>
+                  <AppText variant="headline" numberOfLines={1} style={styles.coachName}>
+                    {headCoach.name}
+                  </AppText>
+                  <AppText variant="caption" numberOfLines={2}>
+                    {coachLine(headCoach.title, program.headCoachYears)}
+                  </AppText>
+                </View>
+              </View>
+            </View>
+          ) : null}
+
           {program.enrollment != null || program.acceptanceRate != null || program.estimatedNetCost != null ? (
             <View style={styles.metrics}>
               {program.enrollment != null ? <Metric label="Enrollment" value={formatEnrollment(program.enrollment)} /> : null}
@@ -142,23 +160,8 @@ export function ProgramCard({
             </View>
           ) : null}
 
-          {headCoach || program.record || program.funFact ? (
+          {program.record || program.funFact ? (
             <View style={[styles.snapshot, { borderLeftColor: accent }]}>
-              {headCoach ? (
-                <View style={styles.coachRow}>
-                  {program.coachPortrait != null ? (
-                    <Image source={coachPortrait(program.coachPortrait)} style={styles.coachPhoto} />
-                  ) : null}
-                  <View style={styles.coachCopy}>
-                    <AppText variant="headline" numberOfLines={1} style={styles.coachName}>
-                      {headCoach.name}
-                    </AppText>
-                    <AppText variant="caption" numberOfLines={1}>
-                      {coachLine(headCoach.title, program.headCoachYears)}
-                    </AppText>
-                  </View>
-                </View>
-              ) : null}
               {seasonLine(program) ? (
                 <AppText variant="caption" color={colors.ink} numberOfLines={2} style={styles.record}>
                   {seasonLine(program)}
@@ -336,23 +339,23 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     boxShadow: '0 16px 40px rgba(20, 40, 30, 0.12)',
   },
-  scroll: { flex: 1 },
-  scrollContent: { paddingBottom: 8 },
-  hero: { minHeight: 196, paddingTop: 44, paddingBottom: 14, paddingHorizontal: 16 },
+  scroll: { flex: 1, minHeight: 0 },
+  scrollContent: { paddingBottom: 58 },
+  hero: { minHeight: 160, paddingTop: 36, paddingBottom: 10, paddingHorizontal: 16 },
   crestBlock: { alignItems: 'center', gap: 2 },
   seal: {
-    width: 92,
-    height: 92,
-    borderRadius: 46,
+    width: 76,
+    height: 76,
+    borderRadius: 38,
     borderWidth: 3,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 6,
   },
   sealFace: {
-    width: 74,
-    height: 74,
-    borderRadius: 37,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
     backgroundColor: '#F7F4EE',
     alignItems: 'center',
     justifyContent: 'center',
@@ -435,12 +438,17 @@ const styles = StyleSheet.create({
   whyToggleText: { fontFamily: 'Outfit_700Bold' },
   whyBody: { gap: 10, paddingBottom: 2 },
   links: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
     flexDirection: 'row',
     gap: 8,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderTopWidth: 1,
     borderTopColor: colors.line,
+    backgroundColor: colors.white,
   },
   link: {
     flex: 1,

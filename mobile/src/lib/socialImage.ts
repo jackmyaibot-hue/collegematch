@@ -1,14 +1,14 @@
 import { File as ExpoFile, Paths } from 'expo-file-system';
 import { isAvailableAsync, shareAsync } from 'expo-sharing';
 import { Platform } from 'react-native';
-import { SITE_QR, SOCIAL_STAMPS, type SocialCard, type SocialStatIcon } from '../data/socialCard';
+import QRCode from 'qrcode';
+import { SOCIAL_STAMPS, type SocialCard } from '../data/socialCard';
 import type { PreparedPhoto } from './cutoutPhoto';
 
 export const STORY_SIZE = { width: 1080, height: 1920, file: 'story' } as const;
 export const FEED_SIZE = { width: 1080, height: 1350, file: 'feed' } as const;
 export type SocialSize = typeof STORY_SIZE | typeof FEED_SIZE;
 
-const QR_SIZE = 29;
 const ATHLETIC = '"CollegeMatch Athletic", Impact, "Arial Narrow", sans-serif';
 
 let fontReady: Promise<void> | null = null;
@@ -131,84 +131,88 @@ function drawCard(
   ctx.stroke();
   ctx.restore();
 
-  const contentX = innerX + (story ? 48 : 40);
-  const contentW = innerW - (story ? 96 : 80);
-  const year = String(card.gradYear);
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#D8F26A';
-  ctx.font = `${story ? 54 : 40}px ${ATHLETIC}`;
-  track(ctx, '2px');
-  ctx.fillText('CLASS OF', contentX, innerY + (story ? 118 : 96));
-  track(ctx, '0px');
-  ctx.fillStyle = 'rgba(244, 241, 234, 0.94)';
-  const yearSize = fitWidth(ctx, year, contentW * 0.62, story ? 210 : 148, 90);
-  ctx.font = `${yearSize}px ${ATHLETIC}`;
-  ctx.fillText(year, contentX, innerY + (story ? 300 : 220));
+  const contentX = innerX + (story ? 44 : 36);
+  const contentW = innerW - (story ? 88 : 72);
+  const footerH = story ? 196 : 172;
+  const footerY = innerY + innerH - footerH - (story ? 24 : 18);
+  const headerH = story ? 72 : 58;
+  const belowPhoto =
+    measureIdentity(card, story) +
+    measureStats(card.stats.length, story) +
+    (card.honors.length ? (story ? 78 : 64) : 0) +
+    (card.majors ? (story ? 52 : 44) : 0) +
+    (card.quote ? (story ? 96 : 80) : 0) +
+    (story ? 36 : 28);
+  const photoTop = innerY + (story ? 28 : 22) + headerH;
+  const photoH = Math.max(story ? 340 : 240, footerY - photoTop - belowPhoto - 12);
+  const photoW = contentW;
+  const photoX = contentX;
 
-  if (card.jerseyNumber != null) {
-    ctx.save();
-    ctx.globalAlpha = 0.2;
-    ctx.fillStyle = '#F4F1EA';
-    ctx.textAlign = 'right';
-    ctx.font = `${story ? 520 : 360}px ${ATHLETIC}`;
-    ctx.fillText(String(card.jerseyNumber), width - frame - 36, innerY + (story ? 470 : 340));
-    ctx.restore();
-  }
+  drawHeader(ctx, card, contentX, innerY + (story ? 36 : 28), contentW, story);
 
-  const footerH = story ? 168 : 132;
-  const statH = story ? 118 : 96;
-  const badgeH = story ? 78 : 64;
-  const nameSize = story ? 124 : 92;
-  const posSize = story ? 44 : 34;
-  let cursor = innerY + innerH - (story ? 36 : 28);
-  cursor -= footerH;
-  const footerY = cursor;
-  cursor -= story ? 22 : 14;
-  cursor -= statH;
-  const statY = cursor;
-  cursor -= story ? 20 : 14;
-  cursor -= badgeH;
-  const badgeY = cursor;
-  cursor -= story ? 56 : 42;
-  const posY = cursor;
-  cursor -= story ? 118 : 88;
-  const nameY = cursor;
-  const photoTop = innerY + (story ? 250 : 190);
-  const photoBottom = nameY - (story ? 130 : 96);
-  const photoH = Math.max(story ? 520 : 340, photoBottom - photoTop);
-  const photoW = contentW * 0.92;
-  const photoX = width / 2 - photoW / 2;
+  drawPhotoPanel(ctx, card, photo, photoX, photoTop, photoW, photoH);
 
-  if (photo?.image && photo.cutout) drawCutout(ctx, photo.image, photoX, photoTop, photoW, photoH);
-  else if (photo?.image) drawFramedPhoto(ctx, photo.image, photoX, photoTop, photoW, photoH);
-  else drawMonogram(ctx, card.name, photoX, photoTop, photoW, photoH);
-
-  const scrim = ctx.createLinearGradient(0, nameY - (story ? 160 : 110), 0, statY);
+  const nameBand = story ? 168 : 132;
+  const scrim = ctx.createLinearGradient(0, photoTop + photoH - nameBand - 40, 0, photoTop + photoH);
   scrim.addColorStop(0, 'rgba(7, 20, 15, 0)');
-  scrim.addColorStop(0.35, 'rgba(7, 20, 15, 0.72)');
-  scrim.addColorStop(1, 'rgba(7, 20, 15, 0.92)');
+  scrim.addColorStop(0.45, 'rgba(7, 20, 15, 0.78)');
+  scrim.addColorStop(1, 'rgba(7, 20, 15, 0.94)');
   ctx.fillStyle = scrim;
-  ctx.fillRect(innerX, nameY - (story ? 170 : 120), innerW, statY - (nameY - (story ? 170 : 120)));
+  ctx.fillRect(photoX, photoTop + photoH - nameBand - 30, photoW, nameBand + 30);
+  drawNameBlock(ctx, card, contentX + 8, photoTop + photoH - (story ? 28 : 20), contentW - 16, story);
 
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#F7F4EE';
-  const nameFont = fitWidth(ctx, card.name.toUpperCase(), contentW, nameSize, story ? 64 : 48);
-  ctx.font = `${nameFont}px ${ATHLETIC}`;
-  ctx.fillText(card.name.toUpperCase(), contentX, nameY);
-  ctx.fillStyle = '#D8F26A';
-  const position = card.position.toUpperCase();
-  const positionFont = fitWidth(ctx, position, contentW, posSize, 22);
-  ctx.font = `${positionFont}px ${ATHLETIC}`;
-  track(ctx, '1px');
-  ctx.fillText(position, contentX, posY);
-  track(ctx, '0px');
+  let cursor = photoTop + photoH + (story ? 18 : 14);
+  cursor = drawIdentity(ctx, card, contentX, cursor, contentW, story);
+  cursor = drawStatGrid(ctx, card, contentX, cursor, contentW, story);
+  cursor = drawHonorBadges(ctx, card.honors, contentX, cursor, contentW, story);
+  cursor = drawMajors(ctx, card.majors, contentX, cursor, contentW, story);
+  drawQuote(ctx, card, contentX, cursor, contentW, story);
+  drawFooter(ctx, card, contentX, footerY, contentW, footerH, story);
+  if (card.stamp) drawStamp(ctx, card, width - (story ? 250 : 200), photoTop + (story ? 36 : 28), story);
+}
 
-  drawLeague(ctx, card, contentX, badgeY, contentW, badgeH);
-  drawStats(ctx, card, contentX, statY, contentW, statH);
-  drawFooter(ctx, contentX, footerY, contentW, footerH, story);
-  if (card.stamp) drawStamp(ctx, card, width - (story ? 250 : 210), innerY + (story ? 210 : 168), story);
+function drawPhotoPanel(
+  ctx: CanvasRenderingContext2D,
+  card: SocialCard,
+  photo: PreparedPhoto | null,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): void {
+  ctx.save();
+  rounded(ctx, x, y, w, h, 28);
+  ctx.clip();
+  if (photo?.image && photo.cutout) {
+    ctx.fillStyle = '#0E4A32';
+    ctx.fillRect(x, y, w, h);
+    drawCutout(ctx, photo.image, x + w * 0.18, y, w * 0.64, h);
+  } else if (photo?.image) {
+    cover(ctx, photo.image, x, y, w, h);
+  } else {
+    ctx.fillStyle = '#146C43';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#D8F26A';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `400 ${Math.round(Math.min(w, h) * 0.28)}px ${ATHLETIC}`;
+    ctx.fillText(initials(card.name), x + w / 2, y + h * 0.38);
+    if (card.jerseyNumber != null) {
+      ctx.globalAlpha = 0.2;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'alphabetic';
+      ctx.font = `${Math.round(h * 0.42)}px ${ATHLETIC}`;
+      ctx.fillText(String(card.jerseyNumber), x + w - 28, y + h * 0.34);
+      ctx.globalAlpha = 1;
+    }
+  }
+  ctx.restore();
+  ctx.save();
+  rounded(ctx, x, y, w, h, 28);
+  ctx.strokeStyle = '#D8F26A';
+  ctx.lineWidth = 6;
+  ctx.stroke();
+  ctx.restore();
 }
 
 function drawCutout(
@@ -280,100 +284,302 @@ function drawMonogram(ctx: CanvasRenderingContext2D, name: string, x: number, y:
   ctx.restore();
 }
 
-function drawLeague(
+function drawHeader(
   ctx: CanvasRenderingContext2D,
   card: SocialCard,
   x: number,
   y: number,
   width: number,
-  height: number,
+  story: boolean,
 ): void {
-  const badge = card.league?.badge ?? '';
-  ctx.font = `${Math.round(height * 0.42)}px ${ATHLETIC}`;
-  const badgeW = badge ? Math.max(height * 1.7, ctx.measureText(badge).width + 36) : 0;
-  if (badge) {
-    rounded(ctx, x, y, badgeW, height, 16);
-    ctx.fillStyle = '#D8F26A';
-    ctx.fill();
-    ctx.fillStyle = '#0C3B2C';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(badge, x + badgeW / 2, y + height / 2 + 2);
-  }
-  const clubX = x + (badge ? badgeW + 18 : 0);
+  const year = `CLASS OF ${card.gradYear}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#D8F26A';
+  const yearSize = fitWidth(ctx, year, width * 0.56, story ? 48 : 36, 22);
+  ctx.font = `${yearSize}px ${ATHLETIC}`;
+  track(ctx, '1px');
+  ctx.fillText(year, x, y + (story ? 28 : 22));
+  track(ctx, '0px');
+  ctx.textAlign = 'right';
   ctx.fillStyle = '#F4F1EA';
-  const clubSize = fitWidth(ctx, card.club || card.sport, Math.max(40, width - (clubX - x)), Math.round(height * 0.46), 22);
-  ctx.font = `${clubSize}px ${ATHLETIC}`;
-  ctx.fillText(card.club || card.sport, clubX, y + height / 2 + 2);
+  const sportSize = fitWidth(ctx, card.sport.toUpperCase(), width * 0.4, story ? 36 : 28, 16);
+  ctx.font = `${sportSize}px ${ATHLETIC}`;
+  ctx.fillText(card.sport.toUpperCase(), x + width, y + (story ? 28 : 22));
 }
 
-function drawStats(
+function drawNameBlock(
+  ctx: CanvasRenderingContext2D,
+  card: SocialCard,
+  x: number,
+  bottom: number,
+  width: number,
+  story: boolean,
+): void {
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#F7F4EE';
+  const name = card.name.toUpperCase();
+  const nameSize = fitWidth(ctx, name, width, story ? 96 : 76, story ? 42 : 34);
+  ctx.font = `${nameSize}px ${ATHLETIC}`;
+  ctx.fillText(name, x, bottom - (story ? 18 : 12));
+}
+
+function packLines(ctx: CanvasRenderingContext2D, text: string, width: number, size: number, maxLines: number): string[] {
+  const parts = text.split(/\s*\/\s*/).map((part) => part.trim()).filter(Boolean);
+  ctx.font = `${size}px ${ATHLETIC}`;
+  const lines: string[] = [];
+  let current = '';
+  for (const part of parts) {
+    const next = current ? `${current} / ${part}` : part;
+    if (current && ctx.measureText(next).width > width) {
+      lines.push(current);
+      current = part;
+    } else current = next;
+  }
+  if (current) lines.push(current);
+  if (lines.length <= maxLines) return lines;
+  const kept = lines.slice(0, maxLines);
+  kept[maxLines - 1] = fitText(ctx, `${kept[maxLines - 1]} / ${lines.slice(maxLines).join(' / ')}`, width, size);
+  return kept;
+}
+
+function measureIdentity(card: SocialCard, story: boolean): number {
+  const lines = (card.position ? 2 : 0) + (card.club ? 1 : 0) + (card.highSchool ? 1 : 0) + (card.leagues.length ? 1 : 0);
+  if (lines === 0) return 0;
+  return lines * (story ? 36 : 30) + 8;
+}
+
+function drawIdentity(
   ctx: CanvasRenderingContext2D,
   card: SocialCard,
   x: number,
   y: number,
   width: number,
-  height: number,
-): void {
-  const tiles = card.stats.slice(0, 3);
-  if (tiles.length === 0) return;
-  const gap = 14;
-  const tileW = (width - gap * (tiles.length - 1)) / tiles.length;
+  story: boolean,
+): number {
+  if (!card.position && !card.club && !card.highSchool && card.leagues.length === 0) return y;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  let pen = y + (story ? 28 : 24);
+  if (card.position) {
+    const size = story ? 30 : 24;
+    const lines = packLines(ctx, card.position.toUpperCase(), width, size, 2);
+    ctx.fillStyle = '#D8F26A';
+    ctx.font = `${size}px ${ATHLETIC}`;
+    lines.forEach((line) => {
+      ctx.fillText(line, x, pen);
+      pen += story ? 34 : 28;
+    });
+  }
+  if (card.club) {
+    ctx.fillStyle = '#F7F4EE';
+    const size = fitWidth(ctx, card.club.toUpperCase(), width, story ? 40 : 32, 18);
+    ctx.font = `${size}px ${ATHLETIC}`;
+    ctx.fillText(card.club.toUpperCase(), x, pen);
+    pen += story ? 40 : 34;
+  }
+  if (card.highSchool) {
+    ctx.fillStyle = '#D5E6DC';
+    const label = card.highSchool.toUpperCase();
+    const size = fitWidth(ctx, label, width, story ? 30 : 24, 16);
+    ctx.font = `${size}px ${ATHLETIC}`;
+    ctx.fillText(label, x, pen);
+    pen += story ? 36 : 30;
+  }
+  if (card.leagues.length) {
+    drawPills(ctx, card.leagues, x, pen - (story ? 22 : 18), width, story ? 36 : 30, true);
+    pen += story ? 44 : 38;
+  }
+  return pen;
+}
+
+function measureStats(count: number, story: boolean): number {
+  if (count === 0) return 0;
+  const cols = count <= 3 ? count : 4;
+  const rows = Math.ceil(count / cols);
+  const rowH = story ? 108 : 92;
+  return rows * rowH + (rows - 1) * 10 + 8;
+}
+
+function drawStatGrid(
+  ctx: CanvasRenderingContext2D,
+  card: SocialCard,
+  x: number,
+  y: number,
+  width: number,
+  story: boolean,
+): number {
+  const tiles = card.stats;
+  if (tiles.length === 0) return y;
+  const cols = tiles.length <= 3 ? tiles.length : 4;
+  const gap = 10;
+  const rowH = story ? 108 : 92;
+  const tileW = (width - gap * (cols - 1)) / cols;
   tiles.forEach((stat, index) => {
-    const left = x + index * (tileW + gap);
-    rounded(ctx, left, y, tileW, height, 18);
+    const left = x + (index % cols) * (tileW + gap);
+    const top = y + Math.floor(index / cols) * (rowH + gap);
+    rounded(ctx, left, top, tileW, rowH, 16);
     ctx.fillStyle = 'rgba(244, 241, 234, 0.1)';
     ctx.fill();
     ctx.lineWidth = 2;
-    ctx.strokeStyle = 'rgba(216, 242, 106, 0.7)';
+    ctx.strokeStyle = 'rgba(216, 242, 106, 0.75)';
     ctx.stroke();
-    const icon = Math.min(42, height * 0.36);
-    rounded(ctx, left + 14, y + (height - icon) / 2, icon, icon, 10);
-    ctx.fillStyle = '#D8F26A';
-    ctx.fill();
-    drawIcon(ctx, stat.icon, left + 14, y + (height - icon) / 2, icon);
-    const textX = left + 14 + icon + 12;
     ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#D8F26A';
+    ctx.font = `${story ? 22 : 18}px ${ATHLETIC}`;
+    ctx.fillText(stat.label.toUpperCase(), left + 14, top + (story ? 32 : 28));
     ctx.fillStyle = '#F7F4EE';
-    const valueSize = fitWidth(ctx, stat.value, tileW - icon - 40, Math.round(height * 0.34), 16);
+    const valueSize = fitWidth(ctx, stat.value, tileW - 28, story ? 40 : 32, 16);
     ctx.font = `${valueSize}px ${ATHLETIC}`;
-    ctx.fillText(stat.value, textX, y + height * 0.4);
-    ctx.fillStyle = '#D5E6DC';
-    ctx.font = `${Math.max(14, Math.round(height * 0.16))}px ${ATHLETIC}`;
-    ctx.fillText(stat.label.toUpperCase(), textX, y + height * 0.7);
+    ctx.fillText(stat.value, left + 14, top + rowH - (story ? 22 : 18));
   });
+  const rows = Math.ceil(tiles.length / cols);
+  return y + rows * rowH + (rows - 1) * gap + 12;
+}
+
+function drawHonorBadges(
+  ctx: CanvasRenderingContext2D,
+  honors: string[],
+  x: number,
+  y: number,
+  width: number,
+  story: boolean,
+): number {
+  if (honors.length === 0) return y;
+  const height = drawPills(ctx, honors, x, y, width, story ? 40 : 34, false);
+  return y + height + 10;
+}
+
+function drawPills(
+  ctx: CanvasRenderingContext2D,
+  labels: string[],
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  featuredFirst: boolean,
+): number {
+  const gap = 8;
+  let cursor = x;
+  let row = 0;
+  const maxRows = 2;
+  labels.forEach((label, index) => {
+    const text = label.toUpperCase();
+    ctx.font = `${Math.round(height * 0.46)}px ${ATHLETIC}`;
+    const pillW = Math.min(width, ctx.measureText(text).width + 28);
+    if (cursor > x && cursor + pillW > x + width) {
+      if (row + 1 >= maxRows) return;
+      row += 1;
+      cursor = x;
+    }
+    const top = y + row * (height + gap);
+    rounded(ctx, cursor, top, pillW, height, height / 2);
+    const featured = featuredFirst && index === 0 && row === 0;
+    ctx.fillStyle = featured || !featuredFirst ? '#D8F26A' : 'transparent';
+    if (!featured && featuredFirst) {
+      ctx.fillStyle = 'rgba(216, 242, 106, 0.14)';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#D8F26A';
+      ctx.stroke();
+    } else {
+      ctx.fill();
+    }
+    ctx.fillStyle = featured || !featuredFirst ? '#0C3B2C' : '#D8F26A';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const shown = fitText(ctx, text, pillW - 20, Math.round(height * 0.46));
+    ctx.fillText(shown, cursor + pillW / 2, top + height / 2 + 1);
+    cursor += pillW + gap;
+  });
+  return (row + 1) * height + row * gap;
+}
+
+function drawMajors(
+  ctx: CanvasRenderingContext2D,
+  majors: string,
+  x: number,
+  y: number,
+  width: number,
+  story: boolean,
+): number {
+  if (!majors) return y;
+  const text = majors.toUpperCase();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#D5E6DC';
+  const size = fitWidth(ctx, text, width, story ? 28 : 22, 14);
+  ctx.font = `${size}px ${ATHLETIC}`;
+  ctx.fillText(text, x, y + (story ? 28 : 24));
+  return y + (story ? 44 : 38);
+}
+
+function drawQuote(
+  ctx: CanvasRenderingContext2D,
+  card: SocialCard,
+  x: number,
+  y: number,
+  width: number,
+  story: boolean,
+): void {
+  const text = card.quote.trim();
+  if (!text) return;
+  const size = story ? 26 : 22;
+  const lines = wrapLine(ctx, text, width - 28, size);
+  ctx.fillStyle = '#D8F26A';
+  ctx.fillRect(x, y + 4, 6, lines.length * (size + 6));
+  ctx.fillStyle = '#F7F4EE';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = `${size}px ${ATHLETIC}`;
+  lines.forEach((line, index) => ctx.fillText(line, x + 18, y + size + index * (size + 6)));
+  if (story && card.aside) {
+    const extra = wrapLine(ctx, card.aside, width - 28, 22).slice(0, 1);
+    ctx.fillStyle = '#D5E6DC';
+    ctx.font = `22px ${ATHLETIC}`;
+    extra.forEach((line) => ctx.fillText(line, x + 18, y + lines.length * (size + 6) + 28));
+  }
 }
 
 function drawFooter(
   ctx: CanvasRenderingContext2D,
+  card: SocialCard,
   x: number,
   y: number,
   width: number,
   height: number,
   story: boolean,
 ): void {
-  const mark = story ? 72 : 58;
-  rounded(ctx, x, y + (height - mark) / 2, mark, mark, 16);
-  ctx.fillStyle = '#D8F26A';
-  ctx.fill();
-  ctx.fillStyle = '#0C3B2C';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = `${Math.round(mark * 0.42)}px ${ATHLETIC}`;
-  ctx.fillText('CM', x + mark / 2, y + height / 2 + 2);
-  const textX = x + mark + 18;
+  const qr = story ? 132 : 116;
+  const target = card.bioUrl || card.highlightUrl || card.site;
+  drawQr(ctx, target, x, y + (height - qr) / 2, qr);
+  const textX = x + qr + 20;
+  const textW = width - qr - 20;
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#F7F4EE';
-  ctx.font = `${story ? 40 : 32}px ${ATHLETIC}`;
-  ctx.fillText('COLLEGEMATCH', textX, y + height * 0.4);
-  ctx.fillStyle = '#D8F26A';
-  ctx.font = `${story ? 26 : 22}px ${ATHLETIC}`;
-  ctx.fillText('FIND YOUR COLLEGE MATCH', textX, y + height * 0.68);
-  const qr = story ? 112 : 92;
-  drawQr(ctx, x + width - qr, y + (height - qr) / 2, qr);
+  ctx.textBaseline = 'alphabetic';
+  const lines: { text: string; color: string; size: number }[] = [{ text: 'COLLEGEMATCH', color: '#F7F4EE', size: story ? 32 : 26 }];
+  if (card.bioLink) {
+    lines.push({ text: 'HER BIO', color: '#D8F26A', size: story ? 20 : 16 });
+    lines.push({ text: card.bioLink.toUpperCase(), color: '#F7F4EE', size: story ? 24 : 20 });
+  }
+  if (card.filmLink) {
+    lines.push({ text: 'FILM', color: '#D8F26A', size: story ? 20 : 16 });
+    lines.push({ text: card.filmLink.toUpperCase(), color: '#F7F4EE', size: story ? 24 : 20 });
+  }
+  if (!card.bioLink && !card.filmLink) {
+    lines.push({ text: 'FIND YOUR COLLEGE MATCH', color: '#D8F26A', size: story ? 22 : 18 });
+  }
+  const block = lines.reduce((sum, line) => sum + line.size + 6, 0);
+  let pen = y + (height - block) / 2 + lines[0].size;
+  lines.forEach((line) => {
+    ctx.fillStyle = line.color;
+    const size = fitWidth(ctx, line.text, textW, line.size, 12);
+    ctx.font = `${size}px ${ATHLETIC}`;
+    ctx.fillText(line.text, textX, pen);
+    pen += line.size + 6;
+  });
 }
 
 function drawStamp(ctx: CanvasRenderingContext2D, card: SocialCard, x: number, y: number, story: boolean): void {
@@ -416,72 +622,6 @@ function drawStamp(ctx: CanvasRenderingContext2D, card: SocialCard, x: number, y
     pen += schoolH;
   });
   ctx.restore();
-}
-
-function drawIcon(ctx: CanvasRenderingContext2D, icon: SocialStatIcon, x: number, y: number, size: number): void {
-  ctx.save();
-  ctx.translate(x + size / 2, y + size / 2);
-  ctx.strokeStyle = '#0C3B2C';
-  ctx.fillStyle = '#0C3B2C';
-  ctx.lineWidth = 2.4;
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-  const s = size * 0.28;
-  if (icon === 'jersey') {
-    ctx.beginPath();
-    ctx.moveTo(-s, -s * 0.2);
-    ctx.lineTo(-s * 0.35, -s);
-    ctx.lineTo(s * 0.35, -s);
-    ctx.lineTo(s, -s * 0.2);
-    ctx.lineTo(s * 0.7, s);
-    ctx.lineTo(-s * 0.7, s);
-    ctx.closePath();
-    ctx.stroke();
-  } else if (icon === 'years') {
-    rounded(ctx, -s, -s * 0.8, s * 2, s * 1.7, 3);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(-s * 0.5, -s);
-    ctx.lineTo(-s * 0.5, -s * 0.4);
-    ctx.moveTo(s * 0.5, -s);
-    ctx.lineTo(s * 0.5, -s * 0.4);
-    ctx.moveTo(-s, -s * 0.15);
-    ctx.lineTo(s, -s * 0.15);
-    ctx.stroke();
-  } else if (icon === 'height') {
-    ctx.beginPath();
-    ctx.moveTo(0, -s);
-    ctx.lineTo(0, s);
-    ctx.moveTo(-s * 0.45, -s * 0.55);
-    ctx.lineTo(0, -s);
-    ctx.lineTo(s * 0.45, -s * 0.55);
-    ctx.moveTo(-s * 0.45, s * 0.55);
-    ctx.lineTo(0, s);
-    ctx.lineTo(s * 0.45, s * 0.55);
-    ctx.stroke();
-  } else if (icon === 'gpa') {
-    star(ctx, 0, 0, s);
-    ctx.fill();
-  } else {
-    ctx.beginPath();
-    ctx.arc(0, s * 0.15, s * 0.7, Math.PI, 0);
-    ctx.stroke();
-    ctx.fillRect(-s * 0.15, -s * 0.1, s * 0.3, s * 0.7);
-  }
-  ctx.restore();
-}
-
-function star(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number): void {
-  ctx.beginPath();
-  for (let point = 0; point < 10; point += 1) {
-    const angle = -Math.PI / 2 + point * (Math.PI / 5);
-    const r = point % 2 === 0 ? radius : radius * 0.45;
-    const px = x + Math.cos(angle) * r;
-    const py = y + Math.sin(angle) * r;
-    if (point === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
-  }
-  ctx.closePath();
 }
 
 function initials(name: string): string {
@@ -592,17 +732,18 @@ function ribbon(ctx: CanvasRenderingContext2D, w: number, h: number): void {
   ctx.closePath();
 }
 
-function drawQr(ctx: CanvasRenderingContext2D, x: number, y: number, size: number): void {
+function drawQr(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number): void {
+  const code = QRCode.create(text, { errorCorrectionLevel: 'M' });
+  const modules = code.modules.size;
   const pad = 8;
   rounded(ctx, x - pad, y - pad, size + pad * 2, size + pad * 2, 12);
   ctx.fillStyle = '#FFFCF7';
   ctx.fill();
-  const cell = size / QR_SIZE;
+  const cell = size / modules;
   ctx.fillStyle = '#0C3B2C';
-  for (let row = 0; row < QR_SIZE; row += 1) {
-    const line = SITE_QR.slice(row * QR_SIZE, row * QR_SIZE + QR_SIZE);
-    for (let col = 0; col < QR_SIZE; col += 1) {
-      if (line[col] === '1') ctx.fillRect(x + col * cell, y + row * cell, cell + 0.4, cell + 0.4);
+  for (let row = 0; row < modules; row += 1) {
+    for (let col = 0; col < modules; col += 1) {
+      if (code.modules.get(row, col)) ctx.fillRect(x + col * cell, y + row * cell, cell + 0.4, cell + 0.4);
     }
   }
 }

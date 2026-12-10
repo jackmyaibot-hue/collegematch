@@ -1,6 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { formatGpa } from './format';
+import { regionForState } from './regions';
+import { honorBadges } from './socialCard';
+import { highSchoolName } from './sports';
 import type { BioPhoto } from './photo';
 import type { PlayerProfile, Program, RecruitingState } from './types';
 
@@ -128,6 +131,7 @@ function payload(profile: PlayerProfile, recruiting: RecruitingState, programs: 
     parentEmail: profile.parentEmail,
     name: profile.name,
     sport: profile.sport,
+    sportSide: profile.sportSide ?? null,
     positions: profile.positions,
     primaryPosition: profile.primaryPosition,
     gradYear: profile.gradYear,
@@ -141,13 +145,19 @@ function payload(profile: PlayerProfile, recruiting: RecruitingState, programs: 
     shuttle: profile.stats.shuttle ?? null,
     vertical: profile.stats.vertical ?? null,
     height: profile.stats.height,
-    gpa: formatGpa(profile.gpa, profile.gpaWeighted),
+    gpa: profile.gpa == null ? '' : formatGpa(profile.gpa, profile.gpaWeighted),
+    sat: profile.sat,
+    act: profile.act,
     homeState: profile.homeState,
+    region: regionForState(profile.homeState) ?? '',
+    highSchool: highSchoolName(profile.leagues, profile.otherLeague ?? ''),
     majors: profile.intendedMajors,
     honors: honorLine(profile),
+    honorBadges: honorBadges(profile.honors),
     proudOf: profile.proudOf,
     funFact: profile.funFact,
     highlightUrl: profile.highlightVideoUrl,
+    clubCoach: profile.stats.clubCoach.name.trim(),
     colleges: collegesForBio(programs, recruiting),
     photo,
   };
