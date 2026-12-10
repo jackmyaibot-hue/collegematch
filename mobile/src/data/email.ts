@@ -1,7 +1,7 @@
 import { matchingCampusLife } from './fitScore';
 import { formatGpa, formatLongDate, isoToday, joinLabels } from './format';
 import { stateName } from './regions';
-import { dominantSidePhrase, leagueShortList, positionsInDisplayOrder, programSidePhrase } from './sports';
+import { dominantSidePhrase, leagueShortList, positionSlash, positionsInDisplayOrder, programSidePhrase } from './sports';
 import {
   POSITION_LABEL,
   type CampusLife,
@@ -27,11 +27,11 @@ function yearsPhrase(profile: PlayerProfile): string {
   const years = profile.stats.yearsAtLevel;
   if (profile.sport === 'flag-football' || profile.sport === 'lacrosse') {
     const sportName = profile.sport === 'lacrosse' ? 'lacrosse' : 'flag football';
-    if (years <= 0) return `This is my first year playing ${sportName}`;
+    if (years <= 0) return '';
     if (years === 1) return `I've played ${sportName} for 1 year`;
     return `I've played ${sportName} for ${years} years`;
   }
-  if (years <= 0) return 'This is my first year at this league level';
+  if (years <= 0) return '';
   if (years === 1) return "I've played at this league level for 1 year";
   return `I've played at this league level for ${years} years`;
 }
@@ -150,7 +150,8 @@ function personalSentence(profile: PlayerProfile): string | null {
   const fact = profile.funFact.trim();
   const parts: string[] = [];
   if (proud) {
-    parts.push(/^i['’]?m proud\b/i.test(proud) ? proud.replace(/\.$/, '') : `I'm proud of ${lowerFirst(proud).replace(/\.$/, '')}`);
+    const line = proud.replace(/\.$/, '');
+    parts.push(/^(i['’]?m proud\b|i['’]?m\b|i\b|my\b|we\b)/i.test(line) ? line : `I'm proud of ${lowerFirst(line)}`);
   }
   if (fact) {
     parts.push(/^fun fact\b/i.test(fact) ? fact.replace(/\.$/, '') : `Fun fact: ${fact.replace(/\.$/, '')}`);
@@ -259,8 +260,20 @@ export function buildIntroEmail(
     .filter(Boolean)
     .join(' | ');
   const ncaaId = profile.ncaaId?.trim();
+  const glance = [
+    profile.name.trim(),
+    `Class of ${profile.gradYear}`,
+    positionSlash(profile.positions, profile.primaryPosition),
+    profile.clubTeam.trim(),
+    profile.stats.height || null,
+    profile.gpa != null ? `GPA ${formatGpa(profile.gpa, profile.gpaWeighted)}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const body = [
     `Hi Coach ${lastName},`,
+    '',
+    glance,
     '',
     `I'm ${profile.name}, class of ${profile.gradYear}. ${gameSentence(profile)} I'm interested in ${programSidePhrase(program)} at ${program.schoolName}. ${interestSentence(profile, program)}`,
     '',

@@ -148,6 +148,10 @@ function payload(profile: PlayerProfile, recruiting: RecruitingState, programs: 
     proudOf: profile.proudOf,
     funFact: profile.funFact,
     highlightUrl: profile.highlightVideoUrl,
+    clubCoach: [profile.stats.clubCoach.name, profile.stats.clubCoach.email, profile.stats.clubCoach.phone]
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .join(' · '),
     colleges: collegesForBio(programs, recruiting),
     photo,
   };

@@ -272,7 +272,7 @@ const styles = StyleSheet.create({
   section: { marginTop: 16 },
   help: { marginTop: 6, marginBottom: 8 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8, marginBottom: 8 },
-  preview: { marginTop: 16, gap: 8 },
-  image: { width: '78%', maxWidth: 320, backgroundColor: colors.greenDark, borderRadius: radius.md },
+  preview: { marginTop: 16, gap: 8, alignItems: 'center' },
+  image: { width: '78%', maxWidth: 320, alignSelf: 'center', backgroundColor: colors.greenDark, borderRadius: radius.md },
   waiting: { alignItems: 'center', justifyContent: 'center', padding: 16 },
 });

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FitBars } from '../../components/FitBars';
@@ -25,8 +25,12 @@ export default function SchoolScreen() {
   const id = one(params.id);
   const { profile, programs, recruiting, setOutreach, unsaveProgram, saveProgram } = useAppState();
   const program = programs.find((item) => item.id === id);
-  const [dateDraft, setDateDraft] = useState(recruiting.saved[id]?.contactedOn ?? '');
+  const contactedOn = recruiting.saved[id]?.contactedOn ?? '';
+  const [dateDraft, setDateDraft] = useState(contactedOn);
   const [noteDraft, setNoteDraft] = useState(recruiting.saved[id]?.note ?? '');
+  useEffect(() => {
+    setDateDraft((current) => (current.trim() === '' ? contactedOn : current));
+  }, [contactedOn]);
 
   if (!profile || !program) {
     return (

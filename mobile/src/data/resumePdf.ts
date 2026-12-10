@@ -49,11 +49,28 @@ export function resumeSections(profile: PlayerProfile): { subtitle: string; sect
   const tests = [profile.sat != null ? `SAT ${profile.sat}` : null, profile.act != null ? `ACT ${profile.act}` : null]
     .filter(Boolean)
     .join(' · ');
-  const awards = [profile.honors.scholarAthlete, profile.honors.otherAchievement, profile.proudOf]
+  const awards = [profile.honors.scholarAthlete, profile.honors.otherAchievement]
     .map((item) => item.trim())
     .filter(Boolean)
     .join(' · ');
+  const yearCount = profile.stats.yearsAtLevel;
+  const yearLabel = yearCount > 0 ? `${yearCount} ${yearCount === 1 ? 'year' : 'years'}` : '';
+  const leagueLabel = leagueNameList(profile.leagues, profile.otherLeague ?? '');
+  const glance: ResumeSection = {
+    title: 'At a glance',
+    rows: [
+      row('Name', profile.name),
+      row('Class', String(profile.gradYear)),
+      row('Positions', positionSlash(profile.positions, profile.primaryPosition)),
+      row('Club', profile.clubTeam),
+      row('Height', profile.stats.height),
+      row('GPA', profile.gpa == null ? '' : formatGpa(profile.gpa, profile.gpaWeighted)),
+      row('Highlights', profile.highlightVideoUrl),
+      row('Club coach', contactLine(profile.stats.clubCoach)),
+    ].filter((item): item is ResumeRow => item != null),
+  };
   const sections: ResumeSection[] = [
+    glance,
     {
       title: 'Playing',
       rows: [
@@ -66,10 +83,7 @@ export function resumeSections(profile: PlayerProfile): { subtitle: string; sect
         row('Height', profile.stats.height),
         row('Club', profile.clubTeam),
         row('High school', profile.leagues.includes('other') ? 'High school / other club league' : ''),
-        row(
-          yearsStatLabel(profile.sport),
-          `${profile.stats.yearsAtLevel} ${profile.stats.yearsAtLevel === 1 ? 'year' : 'years'} · ${leagueNameList(profile.leagues, profile.otherLeague ?? '')}`,
-        ),
+        row(yearsStatLabel(profile.sport), [yearLabel, leagueLabel].filter(Boolean).join(' · ')),
         row('Academy', academyLabel(profile.leagues)),
       ].filter((item): item is ResumeRow => item != null),
     },
@@ -84,7 +98,7 @@ export function resumeSections(profile: PlayerProfile): { subtitle: string; sect
     },
     {
       title: 'Awards and film',
-      rows: [row('Awards', awards), row('Fun fact', profile.funFact), row('Highlights', profile.highlightVideoUrl)].filter(
+      rows: [row('Awards', awards), row('About', profile.proudOf), row('Fun fact', profile.funFact), row('Highlights', profile.highlightVideoUrl)].filter(
         (item): item is ResumeRow => item != null,
       ),
     },

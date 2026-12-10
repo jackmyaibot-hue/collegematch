@@ -174,7 +174,7 @@ function drawCard(
   const posY = cursor;
   cursor -= story ? 118 : 88;
   const nameY = cursor;
-  const photoTop = innerY + (story ? 250 : 190);
+  const photoTop = innerY + (story ? 360 : 260);
   const photoBottom = nameY - (story ? 130 : 96);
   const photoH = Math.max(story ? 520 : 340, photoBottom - photoTop);
   const photoW = contentW * 0.92;

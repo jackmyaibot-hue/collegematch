@@ -123,7 +123,7 @@ export function socialCard(
     if (foot) stats.push({ label: profile.sport === 'soccer' ? 'Foot' : 'Hand', value: foot, icon: 'foot' });
   }
   const years = profile.stats.yearsAtLevel;
-  stats.push({ label: 'Years', value: years === 1 ? '1 year' : `${years} years`, icon: 'years' });
+  if (years > 0) stats.push({ label: 'Years', value: years === 1 ? '1 year' : `${years} years`, icon: 'years' });
   if ((profile.sport === 'flag-football' || profile.sport === 'lacrosse') && profile.stats.fortyYard != null) {
     stats.push({ label: '40', value: profile.stats.fortyYard.toFixed(2).replace(/\.?0+$/, ''), icon: 'height' });
   } else if (profile.stats.height) {

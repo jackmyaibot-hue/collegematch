@@ -54,6 +54,8 @@ export type BioSnapshot = {
   proudOf: string;
   funFact: string;
   highlightUrl: string;
+  /** Club coach name, email, and phone the player chose to publish. Parent email stays off this page. */
+  clubCoach?: string;
   colleges: BioCollege[];
 };
 
@@ -194,6 +196,7 @@ function snapshotFrom(body: Record<string, unknown>): BioSnapshot {
     proudOf: cleanText(body.proudOf, 240),
     funFact: cleanText(body.funFact, 240),
     highlightUrl: /^https?:\/\/\S+$/i.test(highlight) ? highlight : '',
+    clubCoach: cleanText(body.clubCoach, 180),
     colleges,
   };
 }

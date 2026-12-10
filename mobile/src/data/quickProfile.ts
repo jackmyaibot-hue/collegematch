@@ -3,6 +3,7 @@ import { regionForState } from './regions';
 import type {
   AthleteGender,
   HonorsProfile,
+  LeagueId,
   PlayerProfile,
   Position,
   ProgramSide,
@@ -23,6 +24,12 @@ export type QuickSetup = {
   regions: Region[];
   gpa: number | null;
   clubTeam: string;
+  leagues?: LeagueId[];
+  height?: string;
+  clubCoachName?: string;
+  clubCoachEmail?: string;
+  highlightUrl?: string;
+  parentEmail?: string;
   bio: string;
 };
 
@@ -67,7 +74,7 @@ export function buildQuickProfile(setup: QuickSetup): PlayerProfile {
       : [setup.primaryPosition, ...setup.positions],
     primaryPosition: setup.primaryPosition,
     clubTeam: setup.clubTeam.trim(),
-    leagues: [],
+    leagues: setup.leagues ?? [],
     otherLeague: '',
     stats: {
       yearsAtLevel: 0,
@@ -76,11 +83,11 @@ export function buildQuickProfile(setup: QuickSetup): PlayerProfile {
       fortyYard: null,
       shuttle: null,
       vertical: null,
-      height: '',
-      clubCoach: { name: '', email: '', phone: '' },
+      height: setup.height ?? '',
+      clubCoach: { name: setup.clubCoachName?.trim() ?? '', email: setup.clubCoachEmail?.trim() ?? '', phone: '' },
       highSchoolCoach: { name: '', email: '', phone: '' },
     },
-    highlightVideoUrl: '',
+    highlightVideoUrl: setup.highlightUrl?.trim() ?? '',
     gpa: setup.gpa,
     gpaWeighted: false,
     sat: null,
@@ -96,7 +103,7 @@ export function buildQuickProfile(setup: QuickSetup): PlayerProfile {
     proudOf: setup.bio.trim(),
     funFact: '',
     budget: { id: budget.id, label: budget.label, min: budget.min, max: budget.max },
-    parentEmail: '',
+    parentEmail: setup.parentEmail?.trim() ?? '',
     parentPhone: '',
     ncaaId: '',
     updatedAt: new Date().toISOString(),

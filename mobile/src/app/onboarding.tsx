@@ -12,13 +12,14 @@ import { AppText, Button, Chip, ProgressBar, Screen, TextField } from '../compon
 import { PLAYMAKERS, PRIVACY_LINE } from '../copy';
 import { pickProfilePhoto } from '../data/pickPhoto';
 import { saveLocalPhoto } from '../data/publishClient';
+import { formatHeight } from '../data/height';
 import { birthdayClassError, GRAD_YEARS, togglePosition } from '../data/profileDraft';
 import { buildQuickProfile } from '../data/quickProfile';
 import { regionForState, stateName } from '../data/regions';
 import { comingSoonSports, GENDER_OPTIONS, offeredSports, positionSlash, sportSetup } from '../data/sports';
 import { rememberBioSource } from '../data/source';
 import { trackProfileCompleted } from '../data/usage';
-import { POSITION_LABEL, REGIONS, type AthleteGender, type Position, type ProgramSide, type Region, type Sport } from '../data/types';
+import { POSITION_LABEL, REGIONS, type AthleteGender, type LeagueId, type Position, type ProgramSide, type Region, type Sport } from '../data/types';
 import type { BioPhoto } from '../data/photo';
 import { openPrivacyPolicy } from '../lib/links';
 import { expoGoToolsClearance } from '../lib/expoGo';
@@ -53,6 +54,13 @@ export default function OnboardingScreen() {
   const [regions, setRegions] = useState<Region[]>([]);
   const [gpaText, setGpaText] = useState('');
   const [club, setClub] = useState('');
+  const [leagues, setLeagues] = useState<LeagueId[]>([]);
+  const [heightFeet, setHeightFeet] = useState('');
+  const [heightInches, setHeightInches] = useState('');
+  const [coachName, setCoachName] = useState('');
+  const [coachEmail, setCoachEmail] = useState('');
+  const [highlight, setHighlight] = useState('');
+  const [parentEmail, setParentEmail] = useState('');
   const [bio, setBio] = useState('');
   const [photo, setPhoto] = useState<BioPhoto | null>(null);
   const [error, setError] = useState('');
@@ -190,6 +198,15 @@ export default function OnboardingScreen() {
         setError('Add your club or high school team.');
         return;
       }
+      const heightStarted = heightFeet.trim() || heightInches.trim();
+      if (heightStarted && !formatHeight(heightFeet, heightInches)) {
+        setError('Height uses feet from 4 to 7 and inches from 0 to 11, or leave both blank.');
+        return;
+      }
+      if (coachEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(coachEmail.trim())) {
+        setError('That club coach email does not look right, or leave it blank.');
+        return;
+      }
       go('gpa');
       return;
     }
@@ -207,6 +224,10 @@ export default function OnboardingScreen() {
       return;
     }
     if (step === 'photo') {
+      if (parentEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(parentEmail.trim())) {
+        setError('That parent email does not look right, or leave it blank for now.');
+        return;
+      }
       if (skip) {
         setPhoto(null);
         setBio('');
@@ -244,6 +265,12 @@ export default function OnboardingScreen() {
         regions,
         gpa: gpa === 'bad' ? null : gpa,
         clubTeam: club,
+        leagues,
+        height: formatHeight(heightFeet, heightInches),
+        clubCoachName: coachName,
+        clubCoachEmail: coachEmail,
+        highlightUrl: highlight.trim(),
+        parentEmail,
         bio,
       });
       if (photo) await saveLocalPhoto(profile.id, photo);
@@ -348,7 +375,11 @@ export default function OnboardingScreen() {
               .join(' · ')}
           </AppText>
         </View>
-        <AppText variant="caption">Add a photo, GPA, and the rest on your profile whenever you want. This stays on your phone.</AppText>
+        <AppText variant="caption">
+          {gpa == null || gpa === 'bad' || !photo
+            ? `Add ${[photo ? null : 'a photo', gpa == null || gpa === 'bad' ? 'GPA' : null].filter(Boolean).join(' and ')} on your profile whenever you want. This stays on your phone.`
+            : 'This stays on your phone. Add anything else on your profile whenever you want.'}
+        </AppText>
       </Screen>
     );
   }
@@ -576,6 +607,61 @@ export default function OnboardingScreen() {
             placeholder="Valley United"
             autoCapitalize="words"
           />
+          <AppText variant="label">League</AppText>
+          <AppText variant="caption" style={styles.regionNote}>
+            Optional here. You need one before a parent can approve a public bio.
+          </AppText>
+          <View style={styles.chips}>
+            {sportSetup(sport ?? 'soccer', sportSide).leagues.map((league) => (
+              <Chip
+                key={league.id}
+                label={league.short}
+                selected={leagues.includes(league.id)}
+                onPress={() =>
+                  setLeagues((current) =>
+                    current.includes(league.id) ? current.filter((id) => id !== league.id) : [...current, league.id],
+                  )
+                }
+              />
+            ))}
+          </View>
+          <AppText variant="label">Height</AppText>
+          <AppText variant="caption" style={styles.regionNote}>
+            Optional. Feet 4–7 and inches 0–11. Coaches look for this first.
+          </AppText>
+          <View style={styles.photoRow}>
+            <View style={styles.half}>
+              <TextField
+                label="Feet"
+                value={heightFeet}
+                onChangeText={setHeightFeet}
+                keyboardType="number-pad"
+                placeholder="5"
+              />
+            </View>
+            <View style={styles.half}>
+              <TextField
+                label="Inches"
+                value={heightInches}
+                onChangeText={setHeightInches}
+                keyboardType="number-pad"
+                placeholder="6"
+              />
+            </View>
+          </View>
+          <AppText variant="label">Club coach</AppText>
+          <AppText variant="caption" style={styles.regionNote}>
+            Optional. A college coach sees this on your public bio after a parent approves. Your parent email stays off that page.
+          </AppText>
+          <TextField label="Coach name" value={coachName} onChangeText={setCoachName} placeholder="Jordan Lee" autoCapitalize="words" />
+          <TextField
+            label="Coach email"
+            value={coachEmail}
+            onChangeText={setCoachEmail}
+            placeholder="coach@club.com"
+            autoCapitalize="none"
+            keyboardType="email-address"
+          />
         </>
       ) : null}
 
@@ -607,6 +693,24 @@ export default function OnboardingScreen() {
             placeholder="I play with my left and I don't get rattled."
             multiline
             style={{ minHeight: 88 }}
+          />
+          <TextField
+            label="Highlight link"
+            value={highlight}
+            onChangeText={setHighlight}
+            placeholder="https://"
+            autoCapitalize="none"
+            keyboardType="url"
+            hint="Optional. Coaches open this first."
+          />
+          <TextField
+            label="Parent email"
+            value={parentEmail}
+            onChangeText={setParentEmail}
+            placeholder="parent@email.com"
+            autoCapitalize="none"
+            keyboardType="email-address"
+            hint="Optional until you publish. A parent approves the public page. This address is never shown on it."
           />
         </>
       ) : null}
@@ -651,7 +755,8 @@ const styles = StyleSheet.create({
   choiceOn: { backgroundColor: colors.greenDark, borderColor: colors.greenDark },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
   footer: { gap: 8 },
-  photoRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
+  photoRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 12 },
+  half: { flex: 1, minWidth: 0 },
   photo: { width: 84, height: 84, borderRadius: 42 },
   photoEmpty: {
     width: 84,

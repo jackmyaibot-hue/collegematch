@@ -48,7 +48,7 @@ const CSS = `
   body { margin: 0; background: #d9d3c7; color: #17211c; font-family: "Avenir Next", "Segoe UI", sans-serif; }
   a { color: #0f7a45; }
   .sheet { max-width: 720px; margin: 0 auto; background: #f3f0e8; min-height: 100vh; }
-  .top { background: #0c3b2c; color: #f4f1ea; padding: 28px 24px 72px; }
+  .top { background: #0c3b2c; color: #f4f1ea; padding: 28px 24px 24px; }
   .brand { margin: 0 0 18px; letter-spacing: 0.14em; text-transform: uppercase; font-size: 12px; color: #d8f26a; }
   .logo { display: inline-flex; margin-bottom: 22px; }
   .logo img { height: 44px; width: auto; display: block; }
@@ -61,16 +61,24 @@ const CSS = `
   h1 { font-family: Georgia, "Iowan Old Style", serif; font-size: 44px; line-height: 1.05; margin: 8px 0 10px; font-weight: 700; }
   .position { margin: 0; font-size: 20px; }
   .club { margin: 8px 0 0; color: #d5e6dc; }
-  .hero { margin: -52px 20px 0; background: #fffcf7; border-radius: 28px; overflow: hidden; box-shadow: 0 16px 40px rgba(12, 59, 44, 0.12); }
-  .photo, .monogram { width: 100%; aspect-ratio: 4 / 5; max-height: 460px; object-fit: cover; background: #146c43; display: block; }
-  .monogram { display: grid; place-items: center; color: #d8f26a; font-family: Georgia, serif; font-size: 72px; }
+  .hero { margin: 4px 0 18px; background: #fffcf7; border-radius: 28px; overflow: hidden; box-shadow: 0 16px 40px rgba(12, 59, 44, 0.12); }
+  .photo { width: 100%; aspect-ratio: 4 / 5; max-height: 460px; object-fit: cover; background: #146c43; display: block; }
+  .monogram { width: 100%; aspect-ratio: 2 / 1; max-height: 160px; display: grid; place-items: center; color: #d8f26a; font-family: Georgia, serif; font-size: 56px; background: #146c43; }
   .body { padding: 22px 22px 48px; }
   .banner { margin: 0 0 18px; padding: 14px 16px; background: #d8f26a; border-radius: 16px; }
   .banner strong { display: block; margin-bottom: 4px; }
-  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 22px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 16px 0 22px; }
   .stat { background: #fffcf7; border-radius: 16px; padding: 12px 14px; }
   .stat span { display: block; color: #6e7c74; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; }
   .stat strong { display: block; margin-top: 4px; font-size: 18px; }
+  .glance { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 16px; }
+  @media (max-width: 520px) { .glance { grid-template-columns: 1fr; } }
+  .glance div { background: #fffcf7; border-radius: 16px; padding: 12px 14px; }
+  .glance dt { color: #6e7c74; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; }
+  .glance dd { margin: 4px 0 0; font-size: 18px; font-weight: 700; }
+  .film { display: inline-block; margin: 0 0 16px; background: #0c3b2c; color: #f4f1ea; text-decoration: none; font-weight: 700; border-radius: 999px; padding: 12px 16px; }
+  .contact { background: #fffcf7; border-radius: 16px; padding: 14px 16px; margin: 0 0 18px; }
+  .contact a { font-weight: 700; }
   h2 { font-family: Georgia, serif; font-size: 26px; margin: 8px 0 12px; }
   .about p { margin: 0 0 10px; line-height: 1.45; }
   .schools { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
@@ -82,6 +90,8 @@ const CSS = `
   .fine { color: #3c4a43; font-size: 14px; line-height: 1.45; }
   footer { margin-top: 28px; color: #6e7c74; font-size: 13px; line-height: 1.45; }
   .notice { padding: 48px 24px 64px; }
+  .notice .brand { color: #0c3b2c; }
+  .notice a, .contact a { overflow-wrap: anywhere; }
   .doc { padding: 28px 24px 64px; max-width: 720px; margin: 0 auto; }
   .doc h1 { font-size: 36px; color: #0c3b2c; }
   .doc h2 { font-size: 22px; }
@@ -137,11 +147,9 @@ function bioArticle(record: BioRecord, photoSrc: string | null, extra: string, s
   const about = [
     snap.majors ? `<p><strong>Majors.</strong> ${escapeHtml(snap.majors)}</p>` : '',
     snap.honors ? `<p><strong>Honors.</strong> ${escapeHtml(snap.honors)}</p>` : '',
-    snap.proudOf ? `<p><strong>Proud of.</strong> ${escapeHtml(snap.proudOf)}</p>` : '',
+    snap.proudOf ? `<p>${escapeHtml(snap.proudOf)}</p>` : '',
     snap.funFact ? `<p><strong>Fun fact.</strong> ${escapeHtml(snap.funFact)}</p>` : '',
-    snap.highlightUrl
-      ? `<p><a href="${escapeHtml(snap.highlightUrl)}" rel="noopener noreferrer">Watch highlights</a></p>`
-      : '',
+    '',
   ].join('');
   const schools =
     snap.colleges.length > 0
@@ -153,6 +161,21 @@ function bioArticle(record: BioRecord, photoSrc: string | null, extra: string, s
           .join('')}</ul>`
       : '<p class="fine">No colleges saved yet.</p>';
   const club = [snap.club, snap.leagues].filter(Boolean).join(' · ');
+  const glance = [
+    snap.height ? `<div><dt>Height</dt><dd>${escapeHtml(snap.height)}</dd></div>` : '',
+    snap.gpa ? `<div><dt>GPA</dt><dd>${escapeHtml(snap.gpa)}</dd></div>` : '',
+    snap.position ? `<div><dt>Positions</dt><dd>${escapeHtml(snap.position)}</dd></div>` : '',
+    club ? `<div><dt>Club</dt><dd>${escapeHtml(club)}</dd></div>` : '',
+  ].join('');
+  const coachBits = (snap.clubCoach ?? '').split(' · ').map((part) => part.trim()).filter(Boolean);
+  const coachEmail = coachBits.find((part) => part.includes('@'));
+  const coachRest = coachBits.filter((part) => part !== coachEmail).join(' · ');
+  const contact = snap.clubCoach
+    ? `<p class="contact"><strong>Club coach.</strong> ${escapeHtml(coachRest)}${coachEmail ? `${coachRest ? ' · ' : ''}<a href="mailto:${escapeHtml(coachEmail)}">${escapeHtml(coachEmail)}</a>` : ''}</p>`
+    : '';
+  const film = snap.highlightUrl
+    ? `<a class="film" href="${escapeHtml(snap.highlightUrl)}" target="_blank" rel="noopener noreferrer">Watch highlights</a>`
+    : '';
   return `<div class="sheet">
   <header class="top">
     ${brandHeader()}
@@ -161,16 +184,19 @@ function bioArticle(record: BioRecord, photoSrc: string | null, extra: string, s
     <p class="position">${escapeHtml(snap.position)}</p>
     ${club ? `<p class="club">${escapeHtml(club)}</p>` : ''}
   </header>
-  <div class="hero">${portrait}</div>
   <div class="body">
     ${extra}
+    ${glance ? `<dl class="glance">${glance}</dl>` : ''}
+    ${film}
+    ${contact}
+    <div class="hero">${portrait}</div>
     <section class="stats">
       ${stat('Jersey', snap.jersey)}
       ${stat(snap.sideLabel || 'Foot', snap.foot)}
       ${stat('40', snap.forty || '')}
       ${stat('Shuttle', snap.shuttle || '')}
       ${stat('Vertical', snap.vertical ? `${snap.vertical}"` : '')}
-      ${stat(snap.yearsLabel || 'Years at level', snap.yearsAtLevel)}
+      ${stat(snap.yearsLabel || 'Years at level', snap.yearsAtLevel === '0' ? '' : snap.yearsAtLevel)}
       ${stat('Height', snap.height)}
       ${stat('GPA', snap.gpa)}
       ${stat('Home', snap.homeState)}
@@ -263,9 +289,9 @@ export function renderPrivacyPage(): string {
       <p>A player can also make a social image on the phone for Instagram or TikTok. That image is not uploaded. It leaves the phone only if the player saves or shares it, and it does not include contact details or a link to a private bio.</p>
       <p>There is no account and no password. A random secret stays on the device so only that device can publish or unpublish.</p>
       <h2>Parent email</h2>
-      <p>Signup asks for a parent or guardian email, and it can be edited in the profile. Publishing sends that address to our server so we can email a one-time approval link. The address is not shown on the public page or on the athletic resume. A connected email provider receives the address and the approval message only when the player publishes. We do not use it for marketing.</p>
+      <p>A player adds a parent or guardian email before publishing. Publishing sends that address to our server so we can email a one-time approval link. The address is not shown on the public page. The athletic resume the player downloads on their phone can include it, because that file never leaves the device unless they share it. A connected email provider receives the address and the approval message only when the player publishes. We do not use it for marketing.</p>
       <h2>What a published bio stores</h2>
-      <p>When a player taps Publish, the server stores a bio record: name, sport, positions, graduation year, club, leagues, jersey number, dominant foot, throwing hand, or dominant hand, years at that level, height, any measurables they added (a 40-yard dash, and for flag football a shuttle and vertical), GPA, home state, majors, a short honors line, what they are proud of, a fun fact, the highlight link, and the colleges saved at that moment. It also stores the parent email, a hash of the device secret, and a hash of the approval token. The birthday and coach names and contacts are not stored on the server.</p>
+      <p>When a player taps Publish, the server stores a bio record: name, sport, positions, graduation year, club, leagues, jersey number, dominant foot, throwing hand, or dominant hand, years at that level, height, any measurables they added (a 40-yard dash, and for flag football a shuttle and vertical), GPA, home state, majors, a short honors line, what they are proud of, a fun fact, the highlight link, the club coach name, email, and phone if the player added them, and the colleges saved at that moment. It also stores the parent email, a hash of the device secret, and a hash of the approval token. The birthday is not stored on the server. The parent email is not shown on the public page.</p>
       <h2>Photos</h2>
       <p>An optional photo is uploaded with the bio and stored on the server, capped at 500KB. It is not publicly viewable until a parent approves. Unpublish deletes the photo from the server. Records and photos are kept in our Redis database (Upstash) under keys separate from anonymous usage counts. If that store is not configured, a local development server keeps them in memory only.</p>
       <h2>Approval</h2>
