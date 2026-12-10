@@ -12,10 +12,15 @@ export function PublishBio({
   profile,
   recruiting,
   programs,
+  photo: photoFromParent,
+  compact = false,
 }: {
   profile: PlayerProfile;
   recruiting: RecruitingState;
   programs: Program[];
+  /** When set, the profile header owns the photo and this card does not show a second one. */
+  photo?: BioPhoto | null;
+  compact?: boolean;
 }) {
   const [photo, setPhoto] = useState<BioPhoto | null>(null);
   const [status, setStatus] = useState<BioStatus | null>(null);
@@ -26,11 +31,15 @@ export function PublishBio({
 
   useEffect(() => {
     let cancelled = false;
-    loadLocalPhoto(profile.id)
-      .then((stored) => {
-        if (!cancelled) setPhoto(stored);
-      })
-      .catch(() => undefined);
+    if (compact) {
+      setPhoto(photoFromParent ?? null);
+    } else {
+      loadLocalPhoto(profile.id)
+        .then((stored) => {
+          if (!cancelled) setPhoto(stored);
+        })
+        .catch(() => undefined);
+    }
     loadBioStatus(profile.id)
       .then((next) => {
         if (!cancelled) setStatus(next);
@@ -43,7 +52,7 @@ export function PublishBio({
     return () => {
       cancelled = true;
     };
-  }, [profile.id]);
+  }, [profile.id, compact, photoFromParent]);
 
   const saved = Object.keys(recruiting.saved).length;
 
@@ -131,17 +140,21 @@ export function PublishBio({
         watching. Your parent at {profile.parentEmail || 'the email on this profile'} gets one email. Nothing is public until
         they approve. Only you can take it down.
       </AppText>
-      <Pressable accessibilityRole="button" onPress={choosePhoto} style={styles.photoButton}>
-        {photo ? (
-          <Image source={{ uri: `data:${photo.contentType};base64,${photo.data}` }} style={styles.photo} />
-        ) : (
-          <View style={styles.photoEmpty}>
-            <AppText variant="headline">Add a photo</AppText>
-            <AppText variant="caption">Optional. JPEG, PNG, or WebP under 500KB.</AppText>
-          </View>
-        )}
-      </Pressable>
-      {photo ? (
+      {compact ? (
+        <AppText variant="caption">Your photo is on the card above. Tap it to change it.</AppText>
+      ) : (
+        <Pressable accessibilityRole="button" onPress={choosePhoto} style={styles.photoButton}>
+          {photo ? (
+            <Image source={{ uri: `data:${photo.contentType};base64,${photo.data}` }} style={styles.photo} />
+          ) : (
+            <View style={styles.photoEmpty}>
+              <AppText variant="headline">Add a photo</AppText>
+              <AppText variant="caption">Optional. JPEG, PNG, or WebP under 500KB.</AppText>
+            </View>
+          )}
+        </Pressable>
+      )}
+      {photo && !compact ? (
         <Button label="Remove photo" kind="ghost" onPress={() => clearPhoto().catch(() => undefined)} />
       ) : null}
       {status?.state === 'pending' ? (
