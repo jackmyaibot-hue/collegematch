@@ -11,6 +11,9 @@ import type {
 } from './types';
 
 export type QuickSetup = {
+  name: string;
+  birthdate: string;
+  gender: AthleteGender;
   sport: Sport;
   sportSide: ProgramSide | null;
   positions: Position[];
@@ -41,22 +44,23 @@ function emptyHonors(): HonorsProfile {
 }
 
 /**
- * A profile from the short setup. Fields the flow doesn't ask for stay empty
- * or neutral: no invented birthday, GPA, league, or campus-size preference.
+ * A profile from the short setup. Name, birthday, gender, sport, positions,
+ * grad year, home, and club are collected. GPA can be skipped. League, jersey,
+ * dominant side, and majors stay empty until the full editor, which asks for them.
  * Open to every division so the deck isn't empty. Budget stays "not sure."
  */
 export function buildQuickProfile(setup: QuickSetup): PlayerProfile {
-  const gender: AthleteGender = setup.sport === 'lacrosse' && setup.sportSide === 'men' ? 'male' : 'female';
   const homeRegion = regionForState(setup.homeState);
   const preferredRegions = [...new Set([...(homeRegion ? [homeRegion] : []), ...setup.regions])];
   const budget = BUDGET_OPTIONS.find((option) => option.id === 'unsure') ?? BUDGET_OPTIONS[BUDGET_OPTIONS.length - 1];
+  const side: ProgramSide | null = setup.sport === 'lacrosse' ? (setup.gender === 'male' ? 'men' : 'women') : null;
   return {
     id: `player-${Date.now()}`,
-    name: '',
-    birthdate: '',
-    gender,
+    name: setup.name.trim(),
+    birthdate: setup.birthdate,
+    gender: setup.gender,
     sport: setup.sport,
-    sportSide: setup.sport === 'lacrosse' ? setup.sportSide : null,
+    sportSide: side,
     gradYear: setup.gradYear,
     positions: setup.positions.includes(setup.primaryPosition)
       ? [...setup.positions]

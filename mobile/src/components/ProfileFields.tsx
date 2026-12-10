@@ -193,7 +193,7 @@ export function IdentityFields({
         value={draft.birthdate}
         onChange={(birthdate) => onChange({ birthdate })}
         error={errors.birthdate}
-        hint="Optional. Stays on this phone."
+        hint="Stays on this phone. It should line up with your class year."
       />
       <FieldAnchor name="gender" invalid={Boolean(errors.gender)}>
       <AppText variant="label">Gender</AppText>

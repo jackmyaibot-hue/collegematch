@@ -9,7 +9,7 @@ import { buildQuickProfile } from './quickProfile';
 import { comparableGpa, FIT_FACTORS, scoreProgram } from './fitScore';
 import { instagramProfileUrl } from './poster';
 import { canonicalHeight, splitHeight } from './height';
-import { draftFromProfile, profileFromDraft, togglePosition, validateDraft, type ProfileDraft } from './profileDraft';
+import { ageOn, draftFromProfile, profileFromDraft, togglePosition, validateDraft, type ProfileDraft } from './profileDraft';
 import { regionForState } from './regions';
 import { leagueNameList, migrateGender, programMatchesAthlete, sportSetup } from './sports';
 import { REAL_PROGRAMS } from './providers/realCatalog';
@@ -513,9 +513,17 @@ if (northwind) {
 
 const missingParent = validateDraft({ ...draft, parentEmail: '' });
 check(!missingParent.parentEmail, 'a blank parent email should still save');
-check(!validateDraft({ ...draft, birthdate: '' }).birthdate, 'a blank birthday should still save');
+check(Boolean(validateDraft({ ...draft, parentEmail: 'not-an-email' }).parentEmail), 'a bad parent email should be rejected');
+check(Boolean(validateDraft({ ...draft, name: '' }).name), 'a blank name should be rejected');
+check(Boolean(validateDraft({ ...draft, birthdate: '' }).birthdate), 'a blank birthday should be rejected');
 check(Boolean(validateDraft({ ...draft, birthdate: '1990-01-01' }).birthdate), 'a birthday outside high school should be rejected');
+check(Boolean(validateDraft({ ...draft, birthdate: '2004-01-01' }).birthdate), 'a birthday that misses the class year should be rejected');
 check(!validateDraft({ ...draft, leagues: [] }).leagues, 'a blank league list should still save');
+check(Boolean(validateDraft({ ...draft, clubTeam: '' }).clubTeam), 'a blank club should be rejected');
+check(Boolean(validateDraft({ ...draft, jerseyNumber: '' }).jerseyNumber), 'a blank jersey should be rejected');
+check(Boolean(validateDraft({ ...draft, dominantSide: null }).dominantSide), 'a blank dominant side should be rejected');
+check(Boolean(validateDraft({ ...draft, gpa: '' }).gpa), 'a blank GPA should be rejected in the editor');
+check(Boolean(validateDraft({ ...draft, intendedMajors: [], customMajor: '' }).intendedMajors), 'majors should be required in the editor');
 const badParent = validateDraft({ ...draft, parentEmail: 'not-an-email' });
 check(Boolean(badParent.parentEmail), 'parent email should be validated');
 const missingPhone = validateDraft({ ...draft, parentPhone: '' });
@@ -945,6 +953,9 @@ check(
   "men's lacrosse should offer faceoff and more than one position",
 );
 const quick = buildQuickProfile({
+  name: 'Alex Rivera',
+  birthdate: '2011-03-04',
+  gender: 'male',
   sport: 'lacrosse',
   sportSide: 'men',
   positions: ['FOGO', 'MID'],
@@ -953,24 +964,29 @@ const quick = buildQuickProfile({
   homeState: 'CA',
   regions: [],
   gpa: null,
-  clubTeam: '',
+  clubTeam: 'Prime Stick',
   bio: '',
 });
 check(
-  quick.gender === 'male' && quick.sportSide === 'men' && quick.primaryPosition === 'FOGO' && quick.positions.join(',') === 'FOGO,MID',
-  'a men’s lacrosse setup should keep every position and the primary',
+  quick.name === 'Alex Rivera' &&
+    quick.birthdate === '2011-03-04' &&
+    quick.gender === 'male' &&
+    quick.sportSide === 'men' &&
+    quick.primaryPosition === 'FOGO' &&
+    quick.positions.join(',') === 'FOGO,MID' &&
+    quick.clubTeam === 'Prime Stick',
+  'a men’s lacrosse setup should keep the name, birthday, club, positions, and primary',
 );
-check(quick.gpa == null && quick.birthdate === '' && quick.leagues.length === 0, 'skipped GPA, birthday, and league should stay empty');
+check(quick.gpa == null && quick.leagues.length === 0, 'skipped GPA and league should stay empty');
+check(ageOn('2010-04-12', '2028-06-01') === 18, 'age should count the birthday');
 check(quick.preferredRegions.includes('West') && quick.openToAllLevels, 'a home state should set the region and leave divisions open');
 const board = profileCompleteness(quick, false);
 check(board.items.find((item) => item.id === 'sport')?.done === true, 'sport should count as done');
 check(board.items.find((item) => item.id === 'gpa')?.done === false, 'a skipped GPA should stay open on the profile');
 check(board.done < board.total, 'a short setup should not pretend the profile is full');
-const resaved = profileFromDraft(draftFromProfile(quick), quick.id);
-check(
-  resaved.birthdate === '' && resaved.leagues.length === 0 && resaved.parentEmail === '' && resaved.gpa == null && resaved.stats.jerseyNumber == null,
-  'the full editor should save a short profile without a birthday, league, or parent email',
-);
+const gaps = validateDraft(draftFromProfile(quick));
+check(Boolean(gaps.jerseyNumber && gaps.dominantSide && gaps.gpa && gaps.intendedMajors), 'the editor should highlight fields the short setup left empty');
+check(!gaps.name && !gaps.birthdate && !gaps.clubTeam && !gaps.leagues && !gaps.parentEmail, 'name, birthday, and club should pass, and leagues plus parent email stay optional');
 
 void (async () => {
   await checkPublishing();

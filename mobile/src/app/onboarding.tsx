@@ -5,30 +5,31 @@ import { useEffect, useState } from 'react';
 import { Image, ImageBackground, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ComingSoon } from '../components/ComingSoon';
+import { DateField } from '../components/DateField';
 import { StateSelect } from '../components/StateSelect';
 import { WELCOME_SHOWCASE, welcomeImage } from '../components/welcomeImages';
 import { AppText, Button, Chip, ProgressBar, Screen, TextField } from '../components/ui';
 import { PLAYMAKERS, PRIVACY_LINE } from '../copy';
 import { pickProfilePhoto } from '../data/pickPhoto';
 import { saveLocalPhoto } from '../data/publishClient';
-import { GRAD_YEARS, togglePosition } from '../data/profileDraft';
+import { birthdayClassError, GRAD_YEARS, togglePosition } from '../data/profileDraft';
 import { buildQuickProfile } from '../data/quickProfile';
 import { regionForState, stateName } from '../data/regions';
-import { comingSoonSports, offeredSports, positionSlash, sportSetup } from '../data/sports';
+import { comingSoonSports, GENDER_OPTIONS, offeredSports, positionSlash, sportSetup } from '../data/sports';
 import { rememberBioSource } from '../data/source';
 import { trackProfileCompleted } from '../data/usage';
-import { POSITION_LABEL, REGIONS, type Position, type ProgramSide, type Region, type Sport } from '../data/types';
+import { POSITION_LABEL, REGIONS, type AthleteGender, type Position, type ProgramSide, type Region, type Sport } from '../data/types';
 import type { BioPhoto } from '../data/photo';
 import { openPrivacyPolicy } from '../lib/links';
 import { expoGoToolsClearance } from '../lib/expoGo';
 import { useAppState } from '../state/AppState';
 import { colors, radius } from '../theme';
 
-const FLOW = ['sport', 'position', 'year', 'place', 'gpa', 'club', 'photo'] as const;
+const FLOW = ['you', 'sport', 'position', 'year', 'place', 'club', 'gpa', 'photo'] as const;
 type FlowStep = (typeof FLOW)[number];
 type Step = 'welcome' | FlowStep | 'board' | 'comingSoon';
 
-const OPTIONAL = new Set<Step>(['gpa', 'club', 'photo']);
+const OPTIONAL = new Set<Step>(['gpa', 'photo']);
 
 export default function OnboardingScreen() {
   const { saveProfile } = useAppState();
@@ -40,6 +41,9 @@ export default function OnboardingScreen() {
   const toolsClearance = expoGoToolsClearance();
   const [step, setStep] = useState<Step>('welcome');
   const [welcomeFrame, setWelcomeFrame] = useState(0);
+  const [name, setName] = useState('');
+  const [birthdate, setBirthdate] = useState('');
+  const [gender, setGender] = useState<AthleteGender | null>(null);
   const [sport, setSport] = useState<Sport | null>(null);
   const [sportSide, setSportSide] = useState<ProgramSide | null>(null);
   const [positions, setPositions] = useState<Position[]>([]);
@@ -87,8 +91,9 @@ export default function OnboardingScreen() {
   }
 
   function chooseSport(next: Sport) {
+    const side: ProgramSide | null = next === 'lacrosse' ? (gender === 'male' ? 'men' : 'women') : null;
     setSport(next);
-    setSportSide(next === 'lacrosse' ? sportSide : null);
+    setSportSide(side);
     setPositions([]);
     setPrimary(null);
     setError('');
@@ -122,13 +127,30 @@ export default function OnboardingScreen() {
   }
 
   function forward(skip = false) {
+    if (step === 'you') {
+      if (name.trim().length < 2) {
+        setError('Add your full name.');
+        return;
+      }
+      const birthdayError = birthdayClassError(birthdate, null);
+      if (birthdayError) {
+        setError(birthdayError);
+        return;
+      }
+      if (!gender) {
+        setError('Pick Female or Male.');
+        return;
+      }
+      go('sport');
+      return;
+    }
     if (step === 'sport') {
       if (!sport) {
         setError('Pick the sport you play.');
         return;
       }
-      if (sport === 'lacrosse' && sportSide !== 'women' && sportSide !== 'men') {
-        setError("Pick Women's or Men's.");
+      if (gender === 'male' && (sport === 'soccer' || sport === 'flag-football')) {
+        go('comingSoon');
         return;
       }
       go('position');
@@ -147,6 +169,11 @@ export default function OnboardingScreen() {
         setError('Pick your class year.');
         return;
       }
+      const birthdayError = birthdayClassError(birthdate, gradYear);
+      if (birthdayError) {
+        setError(birthdayError);
+        return;
+      }
       go('place');
       return;
     }
@@ -155,30 +182,25 @@ export default function OnboardingScreen() {
         setError('Pick your home state so we can start with your region.');
         return;
       }
+      go('club');
+      return;
+    }
+    if (step === 'club') {
+      if (club.trim().length < 2) {
+        setError('Add your club or high school team.');
+        return;
+      }
       go('gpa');
       return;
     }
     if (step === 'gpa') {
       if (skip) {
         setGpaText('');
-        go('club');
+        go('photo');
         return;
       }
       if (parsedGpa() === 'bad') {
         setError('Use a GPA from 0 to 6.0, or skip it.');
-        return;
-      }
-      go('club');
-      return;
-    }
-    if (step === 'club') {
-      if (skip) {
-        setClub('');
-        go('photo');
-        return;
-      }
-      if (club.trim().length > 0 && club.trim().length < 2) {
-        setError('Add a little more of the club name, or skip it.');
         return;
       }
       go('photo');
@@ -204,13 +226,17 @@ export default function OnboardingScreen() {
   }
 
   async function finish() {
-    if (!sport || !primary || positions.length === 0 || !gradYear || !homeState || saving) return;
+    if (!sport || !gender || !primary || positions.length === 0 || !gradYear || !homeState || name.trim().length < 2 || saving) return;
+    if (birthdayClassError(birthdate, gradYear) || club.trim().length < 2) return;
     const gpa = parsedGpa();
     setSaving(true);
     try {
       const profile = buildQuickProfile({
+        name,
+        birthdate,
+        gender,
         sport,
-        sportSide,
+        sportSide: sport === 'lacrosse' ? (gender === 'male' ? 'men' : 'women') : null,
         positions,
         primaryPosition: primary,
         gradYear,
@@ -277,7 +303,7 @@ export default function OnboardingScreen() {
             </AppText>
           </Pressable>
           <View style={styles.welcomeButton}>
-            <Button label="Let's get you on the board" kind="lime" onPress={() => go('sport')} />
+            <Button label="Let's get you on the board" kind="lime" onPress={() => go('you')} />
           </View>
         </View>
       </ImageBackground>
@@ -290,12 +316,12 @@ export default function OnboardingScreen() {
         <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} hitSlop={12}>
           <Ionicons name="chevron-back" size={26} color={colors.ink} />
         </Pressable>
-        <ComingSoon sport="basketball" onTrySoccer={() => go('sport')} />
+        <ComingSoon sport={sport ?? 'soccer'} onTrySoccer={() => go('sport')} />
       </Screen>
     );
   }
 
-  if (step === 'board' && sport && primary && positions.length > 0 && gradYear) {
+  if (step === 'board' && sport && gender && primary && positions.length > 0 && gradYear) {
     const gpa = parsedGpa();
     const place = stateName(homeState);
     return (
@@ -312,7 +338,7 @@ export default function OnboardingScreen() {
           </AppText>
         </View>
         <AppText variant="body">
-          Class of {gradYear}
+          {name.trim()} · class of {gradYear}
           {place ? ` · ${place}` : ''} · {positionSlash(positions, primary)}. Your best fits are at the front of the deck.
         </AppText>
         <View style={styles.review}>
@@ -322,7 +348,7 @@ export default function OnboardingScreen() {
               .join(' · ')}
           </AppText>
         </View>
-        <AppText variant="caption">You can add a name, photo, and the rest on your profile. This stays on your phone.</AppText>
+        <AppText variant="caption">Add a photo, GPA, and the rest on your profile whenever you want. This stays on your phone.</AppText>
       </Screen>
     );
   }
@@ -348,14 +374,65 @@ export default function OnboardingScreen() {
         <View style={styles.progress}>
           <ProgressBar value={progress} />
         </View>
-        <AppText variant="caption">{flowIndex + 1}/7</AppText>
+        <AppText variant="caption">{flowIndex + 1}/{FLOW.length}</AppText>
       </View>
+
+      {step === 'you' ? (
+        <>
+          <AppText variant="title">Let's start with you</AppText>
+          <AppText variant="body" style={styles.blurb}>
+            Your name and birthday stay on this phone. Coaches see the name. The birthday just keeps your class year honest.
+          </AppText>
+          <TextField
+            label="Full name"
+            value={name}
+            onChangeText={(value) => {
+              setName(value);
+              setError('');
+            }}
+            placeholder="Maya Chen"
+            autoCapitalize="words"
+          />
+          <DateField
+            label="Birthday"
+            value={birthdate}
+            onChange={(value) => {
+              setBirthdate(value);
+              setError('');
+            }}
+            hint="Stays on this phone."
+          />
+          <AppText variant="label">Gender</AppText>
+          <AppText variant="caption" style={styles.regionNote}>
+            Female matches women's programs. Male matches men's. Lacrosse follows this, so we won't ask again.
+          </AppText>
+          <View style={styles.chips}>
+            {GENDER_OPTIONS.map((option) => (
+              <Chip
+                key={option.id}
+                label={option.label}
+                selected={gender === option.id}
+                onPress={() => {
+                  setGender(option.id);
+                  setSport(null);
+                  setSportSide(null);
+                  setPositions([]);
+                  setPrimary(null);
+                  setError('');
+                }}
+              />
+            ))}
+          </View>
+        </>
+      ) : null}
 
       {step === 'sport' ? (
         <>
           <AppText variant="title">What do you play?</AppText>
           <AppText variant="body" style={styles.blurb}>
-            Soccer and flag are women's decks. Lacrosse has women's and men's.
+            {gender === 'male'
+              ? "Men's lacrosse is ready. Men's soccer and flag football are still on the way."
+              : "Women's soccer, flag football, and lacrosse are ready to swipe."}
           </AppText>
           <View style={styles.choices}>
             {offeredSports().map((item) => {
@@ -374,11 +451,10 @@ export default function OnboardingScreen() {
               );
             })}
           </View>
-          {sport === 'lacrosse' ? (
-            <View style={styles.chips}>
-              <Chip label="Women's" selected={sportSide === 'women'} onPress={() => { setSportSide('women'); setPositions([]); setPrimary(null); }} />
-              <Chip label="Men's" selected={sportSide === 'men'} onPress={() => { setSportSide('men'); setPositions([]); setPrimary(null); }} />
-            </View>
+          {sport === 'lacrosse' && sportSide ? (
+            <AppText variant="caption" style={styles.regionNote}>
+              {sportSide === 'men' ? "Men's lacrosse, from the gender you picked." : "Women's lacrosse, from the gender you picked."}
+            </AppText>
           ) : null}
           <Pressable accessibilityRole="button" onPress={() => go('comingSoon')} hitSlop={8}>
             <AppText variant="caption" color={colors.green}>
@@ -488,7 +564,7 @@ export default function OnboardingScreen() {
         <>
           <AppText variant="title">What club are you with?</AppText>
           <AppText variant="body" style={styles.blurb}>
-            High school team counts. Skip it if you'd rather add the name later.
+            High school team counts. Coaches look for this on every intro.
           </AppText>
           <TextField
             label="Club or team"

@@ -353,16 +353,39 @@ function applyContactErrors(
   }
 }
 
+/** Age on an exact calendar day. Null when either date is not a real day. */
+export function ageOn(birthdate: string, on: string): number | null {
+  if (!isIsoDate(birthdate) || !isIsoDate(on)) return null;
+  const [birthYear, birthMonth, birthDay] = birthdate.split('-').map(Number);
+  const [onYear, onMonth, onDay] = on.split('-').map(Number);
+  let age = onYear - birthYear;
+  if (onMonth < birthMonth || (onMonth === birthMonth && onDay < birthDay)) age -= 1;
+  return age;
+}
+
+/**
+ * The editor's high-school window, then a class-year check.
+ * On June 1 of the grad year, a high school athlete is usually 15 to 20.
+ */
+export function birthdayClassError(birthdate: string, gradYear: number | null): string | null {
+  if (!birthdate.trim() || !isIsoDate(birthdate)) return 'Add your birthday.';
+  if (birthdate < BIRTHDATE_MIN || birthdate > BIRTHDATE_MAX) {
+    return 'Use a birthday that fits a high school athlete.';
+  }
+  if (gradYear == null) return null;
+  const age = ageOn(birthdate, `${gradYear}-06-01`);
+  if (age == null || age < 15 || age > 20) {
+    return `That birthday doesn't line up with the class of ${gradYear}. Most athletes in that class are 15 to 20.`;
+  }
+  return null;
+}
+
 export function validateDraft(draft: ProfileDraft): FieldErrors {
   const errors: FieldErrors = {};
   const name = draft.name.trim();
-  if (name && name.length < 2) errors.name = 'Add a little more of your name, or leave it blank for now.';
-  if (draft.birthdate.trim()) {
-    if (!isIsoDate(draft.birthdate)) errors.birthdate = 'Use a real birthday, or leave it blank.';
-    else if (draft.birthdate < BIRTHDATE_MIN || draft.birthdate > BIRTHDATE_MAX) {
-      errors.birthdate = 'Use a birthday that fits a high school athlete.';
-    }
-  }
+  if (name.length < 2) errors.name = 'Add your name.';
+  const birthdayError = birthdayClassError(draft.birthdate, draft.gradYear);
+  if (birthdayError) errors.birthdate = birthdayError;
   if (!draft.gender) errors.gender = 'Pick Female or Male.';
   if (!draft.sport) errors.sport = 'Pick your sport.';
   if (!draft.gradYear) errors.gradYear = 'Pick your grad year.';
@@ -373,9 +396,7 @@ export function validateDraft(draft: ProfileDraft): FieldErrors {
   if (!draft.primaryPosition && draft.positions.length > 0) {
     errors.primaryPosition = 'Mark one position as primary.';
   }
-  if (draft.clubTeam.trim() && draft.clubTeam.trim().length < 2) {
-    errors.clubTeam = 'Add a little more of the club name, or leave it blank.';
-  }
+  if (draft.clubTeam.trim().length < 2) errors.clubTeam = 'Add your club team.';
   if (draft.sport === 'lacrosse' && draft.sportSide !== 'women' && draft.sportSide !== 'men') {
     errors.sportSide = "Pick Women's or Men's.";
   }
@@ -394,8 +415,11 @@ export function validateDraft(draft: ProfileDraft): FieldErrors {
         ? "Use a whole number from 0 to 15. 0 means this is your first year playing."
         : 'Use a whole number from 0 to 15. 0 means this is your first year at this level.';
   }
-  if (draft.sport === 'flag-football' && draft.dominantSide && draft.dominantSide !== 'left' && draft.dominantSide !== 'right') {
-    errors.dominantSide = 'Pick Left or Right, or leave it blank.';
+  if ((draft.sport === 'soccer' || draft.sport === 'lacrosse') && !draft.dominantSide) {
+    errors.dominantSide = 'Pick Left, Right, or Both.';
+  }
+  if (draft.sport === 'flag-football' && draft.dominantSide !== 'left' && draft.dominantSide !== 'right') {
+    errors.dominantSide = 'Pick Left or Right.';
   }
   const forty = parseDecimal(draft.fortyYard);
   if (draft.fortyYard.trim() && (forty == null || forty < 4 || forty > 8)) {
@@ -409,10 +433,8 @@ export function validateDraft(draft: ProfileDraft): FieldErrors {
   if (draft.vertical.trim() && (vertical == null || vertical < 10 || vertical > 50)) {
     errors.vertical = 'Use a vertical from 10 to 50 inches, or leave it blank.';
   }
-  if (draft.jerseyNumber.trim()) {
-    const jersey = parseIntField(draft.jerseyNumber);
-    if (jersey == null || jersey > 99) errors.jerseyNumber = 'Use a jersey number from 0 to 99, or leave it blank.';
-  }
+  const jersey = parseIntField(draft.jerseyNumber);
+  if (jersey == null || jersey > 99) errors.jerseyNumber = 'Use a jersey number from 0 to 99.';
   const feetBlank = !draft.heightFeet.trim();
   const inchesBlank = !draft.heightInches.trim();
   if (!feetBlank || !inchesBlank) {
@@ -434,11 +456,9 @@ export function validateDraft(draft: ProfileDraft): FieldErrors {
   }
 
   const gpaText = draft.gpa.trim();
-  if (gpaText) {
-    const gpa = Number(gpaText);
-    if (!/^\d{1,2}(\.\d{1,2})?$/.test(gpaText) || !Number.isFinite(gpa) || gpa < 0 || gpa > 6) {
-      errors.gpa = 'Enter a GPA from 0 to 6.0, with up to two decimals, or leave it blank.';
-    }
+  const gpa = Number(gpaText);
+  if (!/^\d{1,2}(\.\d{1,2})?$/.test(gpaText) || !Number.isFinite(gpa) || gpa < 0 || gpa > 6) {
+    errors.gpa = 'Enter a GPA from 0 to 6.0, with up to two decimals.';
   }
   if (draft.sat.trim() !== '') {
     const sat = parseIntField(draft.sat);
@@ -454,6 +474,9 @@ export function validateDraft(draft: ProfileDraft): FieldErrors {
   }
   if (draft.preferredRegions.length === 0) errors.preferredRegions = 'Pick at least one region.';
   if (!draft.schoolSizePreference) errors.schoolSizePreference = 'Pick a campus size.';
+  if (majorsFromDraft(draft).length === 0) {
+    errors.intendedMajors = 'Pick at least one major, or add your own.';
+  }
   if (draft.customMajor.trim().length === 1) {
     errors.customMajor = 'Add a little more, or clear this box.';
   }
@@ -523,7 +546,7 @@ export function profileFromDraft(draft: ProfileDraft, existingId?: string): Play
           : null,
       shuttle: draft.sport === 'flag-football' && draft.shuttle.trim() ? Number(draft.shuttle) : null,
       vertical: draft.sport === 'flag-football' && draft.vertical.trim() ? Number(draft.vertical) : null,
-      jerseyNumber: draft.jerseyNumber.trim() === '' ? null : Number(draft.jerseyNumber),
+      jerseyNumber: Number(draft.jerseyNumber),
       height: formatHeight(draft.heightFeet, draft.heightInches),
       clubCoach: {
         name: draft.clubCoachName.trim(),
@@ -537,7 +560,7 @@ export function profileFromDraft(draft: ProfileDraft, existingId?: string): Play
       },
     },
     highlightVideoUrl: draft.highlightVideoUrl.trim(),
-    gpa: draft.gpa.trim() === '' ? null : Math.round(Number(draft.gpa) * 100) / 100,
+    gpa: Math.round(Number(draft.gpa) * 100) / 100,
     gpaWeighted: draft.gpaWeighted,
     sat: draft.sat.trim() === '' ? null : Number(draft.sat),
     act: draft.act.trim() === '' ? null : Number(draft.act),
