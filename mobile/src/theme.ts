@@ -53,8 +53,12 @@ export function statusTone(status: OutreachStatus): { bg: string; fg: string } {
       return { bg: '#E5F4EC', fg: colors.greenDark };
     case 'replied':
       return { bg: colors.lime, fg: colors.ink };
-    case 'follow_up_due':
-      return { bg: '#FDE8C8', fg: colors.sponsoredInk };
+    case 'visit':
+      return { bg: '#D9E8F5', fg: '#1F3A4D' };
+    case 'offer':
+      return { bg: '#E7F7C9', fg: colors.greenDark };
+    case 'not_interested':
+      return { bg: colors.roseSoft, fg: colors.rose };
   }
 }
 

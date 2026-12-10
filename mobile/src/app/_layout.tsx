@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
     backgroundColor: Platform.OS === 'web' ? colors.desk : colors.bg,
     alignItems: 'center',
   },
-  phone: { flex: 1, width: '100%', maxWidth: 480, backgroundColor: colors.bg },
+  phone: { flex: 1, width: '100%', maxWidth: 480, backgroundColor: colors.bg, overflow: 'hidden' },
   boot: { flex: 1, backgroundColor: colors.bg },
   error: { flex: 1, padding: 24, justifyContent: 'center', gap: 12, backgroundColor: colors.bg },
 });

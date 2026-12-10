@@ -104,6 +104,9 @@ const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(12, 28, 22, 0.45)', justifyContent: 'flex-end' },
   sheet: {
     maxHeight: '80%',
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
     backgroundColor: colors.bg,
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,

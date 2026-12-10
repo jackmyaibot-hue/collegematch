@@ -2,93 +2,37 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useGlobalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { ImageBackground, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Image, ImageBackground, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ComingSoon } from '../components/ComingSoon';
-import {
-  AboutFields,
-  AcademicFields,
-  CoachFields,
-  GameFields,
-  IdentityFields,
-  PreferenceFields,
-  SoccerFields,
-} from '../components/ProfileFields';
-import { revealFields } from '../components/formScroll';
-import { AppText, Button, ProgressBar, Screen } from '../components/ui';
+import { StateSelect } from '../components/StateSelect';
+import { WELCOME_SHOWCASE, welcomeImage } from '../components/welcomeImages';
+import { AppText, Button, Chip, ProgressBar, Screen, TextField } from '../components/ui';
 import { PLAYMAKERS, PRIVACY_LINE } from '../copy';
-import { openPrivacyPolicy } from '../lib/links';
-import { formatGpa, joinLabels } from '../data/format';
-import { formatHeight } from '../data/height';
-import { emptyDraft, majorsFromDraft, profileFromDraft, validateDraft, type ProfileDraft } from '../data/profileDraft';
+import { pickProfilePhoto } from '../data/pickPhoto';
+import { saveLocalPhoto } from '../data/publishClient';
+import { GRAD_YEARS } from '../data/profileDraft';
+import { buildQuickProfile } from '../data/quickProfile';
+import { regionForState, stateName } from '../data/regions';
+import { requestBestFits } from '../data/setupHandoff';
+import { comingSoonSports, offeredSports, positionSlash, sportSetup } from '../data/sports';
 import { rememberBioSource } from '../data/source';
 import { trackProfileCompleted } from '../data/usage';
-import { stateName } from '../data/regions';
-import { WELCOME_SHOWCASE, welcomeImage } from '../components/welcomeImages';
-import {
-  dominantSideDisplay,
-  GENDER_LABEL,
-  leagueNameList,
-  positionSlash,
-  programMatchesAthlete,
-  sideStatLabel,
-  sportChoiceLabel,
-  sportHeading,
-  yearsStatLabel,
-} from '../data/sports';
-import { CAMPUS_LIFE_LABEL, LEVEL_LABEL } from '../data/types';
-import { SPORTS, type Sport } from '../data/types';
+import { REGIONS, type Position, type ProgramSide, type Region, type Sport } from '../data/types';
+import type { BioPhoto } from '../data/photo';
+import { openPrivacyPolicy } from '../lib/links';
 import { expoGoToolsClearance } from '../lib/expoGo';
 import { useAppState } from '../state/AppState';
 import { colors, radius } from '../theme';
 
-const STEPS = ['welcome', 'you', 'soccer', 'game', 'coaches', 'academics', 'about', 'preferences', 'review', 'comingSoon'] as const;
-type Step = (typeof STEPS)[number];
+const FLOW = ['sport', 'position', 'year', 'place', 'gpa', 'club', 'photo'] as const;
+type FlowStep = (typeof FLOW)[number];
+type Step = 'welcome' | FlowStep | 'board' | 'comingSoon';
 
-const STEP_FIELDS: Record<Step, (keyof ProfileDraft)[]> = {
-  welcome: [],
-  comingSoon: [],
-  you: ['sport', 'sportSide', 'name', 'birthdate', 'gender', 'gradYear', 'homeState'],
-  soccer: ['positions', 'primaryPosition', 'clubTeam', 'leagues'],
-  game: ['highlightVideoUrl', 'dominantSide', 'yearsAtLevel', 'jerseyNumber', 'heightFeet', 'heightInches'],
-  coaches: [
-    'clubCoachName',
-    'clubCoachEmail',
-    'clubCoachPhone',
-    'highSchoolCoachName',
-    'highSchoolCoachEmail',
-    'highSchoolCoachPhone',
-  ],
-  academics: [
-    'gpa',
-    'sat',
-    'act',
-    'ncaaId',
-    'intendedMajors',
-    'customMajor',
-    'asbRole',
-    'apCourses',
-    'honorsCourses',
-    'scholarAthlete',
-    'serviceHours',
-    'otherAchievement',
-  ],
-  about: ['proudOf', 'funFact'],
-  preferences: ['levels', 'preferredRegions', 'schoolSizePreference', 'budgetId', 'parentEmail', 'campusLife'],
-  review: [],
-};
-
-const TITLES: Record<'you' | 'game' | 'coaches' | 'academics' | 'about' | 'preferences', string> = {
-  you: 'About you',
-  game: 'Your game',
-  coaches: 'Your coaches',
-  academics: 'Academics',
-  about: 'About me',
-  preferences: "Where you'll thrive",
-};
+const OPTIONAL = new Set<Step>(['gpa', 'club', 'photo']);
 
 export default function OnboardingScreen() {
-  const { saveProfile, programs } = useAppState();
+  const { saveProfile } = useAppState();
   const params = useGlobalSearchParams<{ ref?: string }>();
   useEffect(() => {
     if (params.ref === 'bio') void rememberBioSource();
@@ -96,92 +40,198 @@ export default function OnboardingScreen() {
   const insets = useSafeAreaInsets();
   const toolsClearance = expoGoToolsClearance();
   const [step, setStep] = useState<Step>('welcome');
-  const [draft, setDraft] = useState<ProfileDraft>(emptyDraft());
   const [welcomeFrame, setWelcomeFrame] = useState(0);
+  const [sport, setSport] = useState<Sport | null>(null);
+  const [sportSide, setSportSide] = useState<ProgramSide | null>(null);
+  const [position, setPosition] = useState<Position | null>(null);
+  const [gradYear, setGradYear] = useState<number | null>(null);
+  const [homeState, setHomeState] = useState('');
+  const [regions, setRegions] = useState<Region[]>([]);
+  const [gpaText, setGpaText] = useState('');
+  const [club, setClub] = useState('');
+  const [bio, setBio] = useState('');
+  const [photo, setPhoto] = useState<BioPhoto | null>(null);
+  const [error, setError] = useState('');
+  const [photoError, setPhotoError] = useState('');
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (draft.sport) return;
-    const timer = setInterval(() => {
-      setWelcomeFrame((frame) => (frame + 1) % WELCOME_SHOWCASE.length);
-    }, 3200);
+    if (sport) return;
+    const timer = setInterval(() => setWelcomeFrame((frame) => (frame + 1) % WELCOME_SHOWCASE.length), 3200);
     return () => clearInterval(timer);
-  }, [draft.sport]);
-  const [errors, setErrors] = useState<Partial<Record<keyof ProfileDraft, string>>>({});
-  const index = STEPS.indexOf(step);
+  }, [sport]);
 
-  function patch(next: Partial<ProfileDraft>) {
-    setDraft((current) => ({ ...current, ...next }));
-    setErrors((current) => {
-      const cleared = { ...current };
-      for (const key of Object.keys(next) as (keyof ProfileDraft)[]) delete cleared[key];
-      return cleared;
-    });
-  }
+  const flowIndex = FLOW.indexOf(step as FlowStep);
+  const positions = sport ? sportSetup(sport, sportSide).positions : [];
 
-  function sportOpen(sport: Sport): boolean {
-    if (!draft.gender) return programs.some((program) => program.sport === sport);
-    return programs.some((program) =>
-      programMatchesAthlete(program, { sport, gender: draft.gender, sportSide: draft.sportSide }),
-    );
+  function go(next: Step) {
+    setError('');
+    setStep(next);
   }
 
   function back() {
-    setErrors({});
+    setError('');
     if (step === 'comingSoon') {
-      setStep('you');
+      go('sport');
       return;
     }
-    if (index <= 0) return;
-    setStep(STEPS[index - 1]);
+    if (step === 'board') {
+      go('photo');
+      return;
+    }
+    if (flowIndex <= 0) {
+      go('welcome');
+      return;
+    }
+    go(FLOW[flowIndex - 1]);
   }
 
-  async function forward() {
-    const fields = STEP_FIELDS[step];
-    const found = validateDraft(draft);
-    const visible = Object.fromEntries(fields.filter((field) => found[field]).map((field) => [field, found[field]]));
-    if (Object.keys(visible).length > 0) {
-      setErrors(visible);
-      revealFields(fields.filter((field) => visible[field]));
-      return;
-    }
-    setErrors({});
-    if (step === 'you') {
-      const open = draft.sport != null && draft.gender != null && sportOpen(draft.sport);
-      setStep(open ? 'soccer' : 'comingSoon');
-      return;
-    }
-    if (step === 'review') {
-      const all = validateDraft(draft);
-      if (Object.keys(all).length > 0) {
-        const order: Step[] = ['you', 'soccer', 'game', 'coaches', 'academics', 'about', 'preferences'];
-        const next = order.find((item) => STEP_FIELDS[item].some((field) => all[field]));
-        setErrors(all);
-        if (next) {
-          setStep(next);
-          revealFields(STEP_FIELDS[next].filter((field) => all[field]));
-        }
+  function chooseSport(next: Sport) {
+    setSport(next);
+    setSportSide(next === 'lacrosse' ? sportSide : null);
+    setPosition(null);
+    setError('');
+  }
+
+  function chooseState(code: string) {
+    setHomeState(code);
+    const region = regionForState(code);
+    setRegions((current) => (region && !current.includes(region) ? [...current, region] : current));
+    setError('');
+  }
+
+  function toggleRegion(region: Region) {
+    setRegions((current) => (current.includes(region) ? current.filter((item) => item !== region) : [...current, region]));
+  }
+
+  function parsedGpa(): number | null | 'bad' {
+    const text = gpaText.trim();
+    if (!text) return null;
+    if (!/^\d{1,2}(\.\d{1,2})?$/.test(text)) return 'bad';
+    const value = Number(text);
+    if (!Number.isFinite(value) || value < 0 || value > 6) return 'bad';
+    return Math.round(value * 100) / 100;
+  }
+
+  function forward(skip = false) {
+    if (step === 'sport') {
+      if (!sport) {
+        setError('Pick the sport you play.');
         return;
       }
-      const profile = profileFromDraft(draft);
-      await saveProfile(profile);
-      trackProfileCompleted(profile.sport, profile.openToAllLevels ? ['open'] : profile.levels, profile.gender, profile.sportSide);
-      router.replace('/(tabs)');
+      if (sport === 'lacrosse' && sportSide !== 'women' && sportSide !== 'men') {
+        setError("Pick Women's or Men's.");
+        return;
+      }
+      go('position');
       return;
     }
-    setStep(STEPS[index + 1]);
+    if (step === 'position') {
+      if (!position) {
+        setError('Pick the spot you play most.');
+        return;
+      }
+      go('year');
+      return;
+    }
+    if (step === 'year') {
+      if (!gradYear) {
+        setError('Pick your class year.');
+        return;
+      }
+      go('place');
+      return;
+    }
+    if (step === 'place') {
+      if (!homeState) {
+        setError('Pick your home state so we can start with your region.');
+        return;
+      }
+      go('gpa');
+      return;
+    }
+    if (step === 'gpa') {
+      if (skip) {
+        setGpaText('');
+        go('club');
+        return;
+      }
+      if (parsedGpa() === 'bad') {
+        setError('Use a GPA from 0 to 6.0, or skip it.');
+        return;
+      }
+      go('club');
+      return;
+    }
+    if (step === 'club') {
+      if (skip) {
+        setClub('');
+        go('photo');
+        return;
+      }
+      if (club.trim().length > 0 && club.trim().length < 2) {
+        setError('Add a little more of the club name, or skip it.');
+        return;
+      }
+      go('photo');
+      return;
+    }
+    if (step === 'photo') {
+      if (skip) {
+        setPhoto(null);
+        setBio('');
+      }
+      go('board');
+    }
+  }
+
+  async function addPhoto() {
+    setPhotoError('');
+    try {
+      const picked = await pickProfilePhoto();
+      if (picked) setPhoto(picked);
+    } catch (caught) {
+      setPhotoError(caught instanceof Error ? caught.message : 'That photo could not be read.');
+    }
+  }
+
+  async function finish() {
+    if (!sport || !position || !gradYear || !homeState || saving) return;
+    const gpa = parsedGpa();
+    setSaving(true);
+    try {
+      const profile = buildQuickProfile({
+        sport,
+        sportSide,
+        position,
+        gradYear,
+        homeState,
+        regions,
+        gpa: gpa === 'bad' ? null : gpa,
+        clubTeam: club,
+        bio,
+      });
+      if (photo) await saveLocalPhoto(profile.id, photo);
+      requestBestFits();
+      await saveProfile(profile);
+      trackProfileCompleted(profile.sport, ['open'], profile.gender, profile.sportSide);
+      router.replace('/(tabs)');
+    } finally {
+      setSaving(false);
+    }
   }
 
   if (step === 'welcome') {
     return (
       <ImageBackground
-        source={draft.sport ? welcomeImage(draft.sport) : welcomeImage(WELCOME_SHOWCASE[welcomeFrame])}
-        style={[styles.welcome, { paddingTop: insets.top + 28 }]}
+        source={sport ? welcomeImage(sport) : welcomeImage(WELCOME_SHOWCASE[welcomeFrame])}
+        style={styles.welcome}
         imageStyle={styles.welcomeImage}
       >
         <StatusBar style="light" />
         <View style={styles.scrim} />
         <View style={styles.scrimBottom} />
-        <View style={styles.welcomeBody}>
+        <View style={[styles.welcomeBody, { paddingTop: insets.top + 28 + toolsClearance }]}>
           <View style={styles.fan}>
             <View style={[styles.fanCard, styles.fanLeft]} />
             <View style={[styles.fanCard, styles.fanRight]} />
@@ -207,8 +257,8 @@ export default function OnboardingScreen() {
             You've got this.
           </AppText>
           <AppText variant="body" color="#E7F3EC" style={styles.welcomeCopy}>
-            {PLAYMAKERS[0].toUpperCase()}
-            {PLAYMAKERS.slice(1)} find where they fit, one swipe at a time.
+            A two-minute setup, then your matches. {PLAYMAKERS[0].toUpperCase()}
+            {PLAYMAKERS.slice(1)} find where they fit.
           </AppText>
           <AppText variant="caption" color="#D5E6DC">
             {PRIVACY_LINE}
@@ -219,200 +269,254 @@ export default function OnboardingScreen() {
             </AppText>
           </Pressable>
           <View style={styles.welcomeButton}>
-            <Button label="Build my profile" kind="lime" onPress={forward} />
+            <Button label="Let's get you on the board" kind="lime" onPress={() => go('sport')} />
           </View>
         </View>
       </ImageBackground>
     );
   }
 
-  if (step === 'comingSoon' && draft.sport) {
+  if (step === 'comingSoon') {
     return (
       <Screen extraTop={toolsClearance}>
-        <StatusBar style="dark" />
         <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} hitSlop={12}>
           <Ionicons name="chevron-back" size={26} color={colors.ink} />
         </Pressable>
-        <ComingSoon
-          sport={draft.sport}
-          detail={
-            draft.gender === 'male' && (draft.sport === 'soccer' || draft.sport === 'flag-football')
-              ? `Men's ${draft.sport === 'flag-football' ? 'flag football' : 'soccer'} is coming soon. We'll let you know when those programs are ready to swipe.`
-              : undefined
-          }
-          actionLabel={
-            draft.sport === 'flag-football'
-              ? "Show women's flag football"
-              : draft.sport === 'lacrosse'
-                ? "Show women's lacrosse"
-                : "Try women's soccer"
-          }
-          onTrySoccer={() => {
-            setDraft((current) => ({
-              ...current,
-              sport: draft.sport === 'flag-football' || draft.sport === 'lacrosse' ? draft.sport : 'soccer',
-              gender: 'female',
-            }));
-            setStep('you');
-          }}
-        />
+        <ComingSoon sport="basketball" onTrySoccer={() => go('sport')} />
       </Screen>
     );
   }
 
-  const formProgress = step === 'review' ? 1 : index / 7;
-
-  return (
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'android' ? undefined : 'padding'}>
-      <StatusBar style="dark" />
+  if (step === 'board' && sport && position && gradYear) {
+    const gpa = parsedGpa();
+    const place = stateName(homeState);
+    return (
       <Screen
-        scroll
-        footer={
-          <View style={step === 'coaches' ? styles.footerStack : undefined}>
-            <Button label={step === 'review' ? 'Show my matches' : 'Continue'} onPress={forward} />
-            {step === 'coaches' ? <Button label="Skip for now" kind="ghost" onPress={forward} /> : null}
-          </View>
-        }
+        extraTop={toolsClearance + 24}
+        footer={<Button label={saving ? 'Saving…' : 'See my matches'} onPress={() => void finish()} disabled={saving} />}
       >
-        <View style={[styles.stepHead, toolsClearance ? { paddingRight: toolsClearance } : null]}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} hitSlop={12}>
-            <Ionicons name="chevron-back" size={26} color={colors.ink} />
-          </Pressable>
-          <View style={styles.progress}>
-            <ProgressBar value={formProgress} />
-          </View>
+        <View style={styles.boardMark}>
+          <AppText variant="label" color={colors.greenDark} style={styles.fitLabel}>
+            You're in
+          </AppText>
+          <AppText variant="display" style={styles.boardTitle}>
+            You're on the board.
+          </AppText>
         </View>
-        {step === 'review' ? (
-          <Review draft={draft} />
-        ) : (
-          <>
-            <AppText variant="title" style={styles.stepTitle}>
-              {step === 'soccer'
-                ? sportHeading(draft.sport ?? 'soccer')
-                : step === 'you' ||
-                    step === 'game' ||
-                    step === 'coaches' ||
-                    step === 'academics' ||
-                    step === 'about' ||
-                    step === 'preferences'
-                  ? TITLES[step]
-                  : ''}
-            </AppText>
-            {step === 'you' ? (
-              <IdentityFields
-                draft={draft}
-                onChange={patch}
-                errors={errors}
-                openSports={SPORTS.filter((sport) => sportOpen(sport))}
-              />
-            ) : null}
-            {step === 'soccer' ? <SoccerFields draft={draft} onChange={patch} errors={errors} /> : null}
-            {step === 'game' ? <GameFields draft={draft} onChange={patch} errors={errors} /> : null}
-            {step === 'coaches' ? (
-              <CoachFields draft={draft} onChange={patch} errors={errors} showLaterNote />
-            ) : null}
-            {step === 'academics' ? <AcademicFields draft={draft} onChange={patch} errors={errors} /> : null}
-            {step === 'about' ? <AboutFields draft={draft} onChange={patch} errors={errors} /> : null}
-            {step === 'preferences' ? <PreferenceFields draft={draft} onChange={patch} errors={errors} /> : null}
-          </>
-        )}
+        <AppText variant="body">
+          Class of {gradYear}
+          {place ? ` · ${place}` : ''} · {positionSlash([position], position)}. Your matches are lined up, best fits first.
+        </AppText>
+        <View style={styles.review}>
+          <AppText variant="headline">{sportSetup(sport, sportSide).choiceLabel}</AppText>
+          <AppText variant="caption">
+            {[gpa == null || gpa === 'bad' ? 'GPA later' : `GPA ${gpa}`, club.trim() || 'Club later', bio.trim() || 'Bio later']
+              .join(' · ')}
+          </AppText>
+        </View>
+        <AppText variant="caption">You can add a name, photo, and the rest on your profile. This stays on your phone.</AppText>
       </Screen>
-    </KeyboardAvoidingView>
-  );
-}
+    );
+  }
 
-function Review({ draft }: { draft: ProfileDraft }) {
-  const foot = draft.sport ? dominantSideDisplay(draft.sport, draft.dominantSide) : null;
-  const hs = draft.highSchoolCoachName.trim();
+  const progress = flowIndex < 0 ? 0 : (flowIndex + 1) / FLOW.length;
+  const homeRegion = homeState ? regionForState(homeState) : undefined;
+
   return (
-    <View>
-      <AppText variant="title">Look right?</AppText>
-      <AppText variant="body" style={styles.reviewLead}>
-        We'll use this to rank schools for {PLAYMAKERS}. You can edit it anytime.
-      </AppText>
-      <View style={styles.reviewCard}>
-        <Line label="Name" value={`${draft.name} · ${draft.gradYear}`} />
-        <Line label="Birthday" value={draft.birthdate} />
-        <Line label="Gender" value={draft.gender ? GENDER_LABEL[draft.gender] : ''} />
-        <Line label="Sport" value={draft.sport ? sportChoiceLabel(draft.sport, draft.sportSide) : ''} />
-        <Line label="From" value={stateName(draft.homeState)} />
-        <Line label="Positions" value={positionSlash(draft.positions, draft.primaryPosition)} />
-        <Line label="Club" value={draft.clubTeam} />
-        <Line label="Leagues" value={leagueNameList(draft.leagues, draft.otherLeague)} />
-        <Line label={draft.sport ? sideStatLabel(draft.sport) : 'Foot'} value={foot ?? 'Not added'} />
-        <Line label="Jersey" value={draft.jerseyNumber ? `#${draft.jerseyNumber}` : ''} />
-        {draft.sport === 'flag-football' || draft.sport === 'lacrosse' ? <Line label="40" value={draft.fortyYard || 'Not added'} /> : null}
-        {draft.sport === 'flag-football' ? <Line label="Shuttle" value={draft.shuttle || 'Not added'} /> : null}
-        {draft.sport === 'flag-football' ? <Line label="Vertical" value={draft.vertical ? `${draft.vertical}"` : 'Not added'} /> : null}
-        <Line label="Height" value={formatHeight(draft.heightFeet, draft.heightInches) || 'Not added'} />
-        <Line label="NCAA ID" value={draft.ncaaId.trim() || 'Not added'} />
-        <Line label={draft.sport ? yearsStatLabel(draft.sport) : 'Years at level'} value={draft.yearsAtLevel} />
-        <Line label="Club coach" value={draft.clubCoachName.trim() || 'Not added'} />
-        <Line label="High school coach" value={hs || 'Not added'} />
-        <Line label="Highlight" value={draft.highlightVideoUrl || 'Not added'} />
-        <Line label="GPA" value={draft.gpa.trim() ? formatGpa(Number(draft.gpa), draft.gpaWeighted) : ''} />
-        <Line label="Majors" value={joinLabels(majorsFromDraft(draft))} />
-        <Line label="Honors" value={honorLine(draft)} />
-        <Line label="Proud of" value={draft.proudOf.trim() || 'Not added'} />
-        <Line label="Fun fact" value={draft.funFact.trim() || 'Not added'} />
-        <Line
-          label="Level"
-          value={draft.openToAllLevels ? 'Open to all' : draft.levels.map((level) => LEVEL_LABEL[level]).join(', ')}
-        />
-        <Line label="Regions" value={draft.preferredRegions.join(', ')} />
-        <Line
-          label="Campus life"
-          value={
-            draft.campusLife.length > 0
-              ? draft.campusLife.map((life) => CAMPUS_LIFE_LABEL[life]).join(', ')
-              : 'Not added'
-          }
-        />
-        <Line label="Parent email" value={draft.parentEmail} />
+    <Screen
+      scroll
+      extraTop={toolsClearance}
+      footer={
+        <View style={styles.footer}>
+          <Button label={step === 'photo' ? 'Looks good' : 'Continue'} onPress={() => forward(false)} />
+          {OPTIONAL.has(step) ? <Button label="Skip for now" kind="ghost" onPress={() => forward(true)} /> : null}
+        </View>
+      }
+    >
+      <View style={styles.stepHead}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} hitSlop={12}>
+          <Ionicons name="chevron-back" size={26} color={colors.ink} />
+        </Pressable>
+        <View style={styles.progress}>
+          <ProgressBar value={progress} />
+        </View>
+        <AppText variant="caption">{flowIndex + 1}/7</AppText>
       </View>
-    </View>
-  );
-}
 
-function honorLine(draft: ProfileDraft): string {
-  const bits = [
-    draft.valedictorian ? 'Valedictorian' : null,
-    draft.salutatorian ? 'Salutatorian' : null,
-    draft.nationalHonorSociety ? 'National Honor Society' : null,
-    draft.honorRoll ? "Principal's list" : null,
-    draft.asb ? (draft.asbRole.trim() ? `ASB, ${draft.asbRole.trim()}` : 'ASB') : null,
-    draft.teamCaptain ? 'Team captain' : null,
-    draft.apCourses.trim() ? `${draft.apCourses.trim()} AP` : null,
-    draft.serviceHours.trim() ? `${draft.serviceHours.trim()} service hours` : null,
-    draft.otherAchievement.trim() || null,
-  ].filter((item): item is string => Boolean(item));
-  return bits.length > 0 ? joinLabels(bits) : 'Not added';
-}
+      {step === 'sport' ? (
+        <>
+          <AppText variant="title">What do you play?</AppText>
+          <AppText variant="body" style={styles.blurb}>
+            Soccer and flag are women's decks. Lacrosse has women's and men's.
+          </AppText>
+          <View style={styles.choices}>
+            {offeredSports().map((item) => {
+              const selected = sport === item.id;
+              return (
+                <Pressable
+                  key={item.id}
+                  accessibilityRole="button"
+                  onPress={() => chooseSport(item.id)}
+                  style={[styles.choice, selected && styles.choiceOn]}
+                >
+                  <AppText variant="headline" color={selected ? '#F4F1EA' : colors.ink}>
+                    {item.choiceLabel}
+                  </AppText>
+                </Pressable>
+              );
+            })}
+          </View>
+          {sport === 'lacrosse' ? (
+            <View style={styles.chips}>
+              <Chip label="Women's" selected={sportSide === 'women'} onPress={() => { setSportSide('women'); setPosition(null); }} />
+              <Chip label="Men's" selected={sportSide === 'men'} onPress={() => { setSportSide('men'); setPosition(null); }} />
+            </View>
+          ) : null}
+          <Pressable accessibilityRole="button" onPress={() => go('comingSoon')} hitSlop={8}>
+            <AppText variant="caption" color={colors.green}>
+              {comingSoonSports().map((item) => item.label).slice(0, 3).join(', ')} and more are on the way
+            </AppText>
+          </Pressable>
+        </>
+      ) : null}
 
-function Line({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.line}>
-      <AppText variant="caption">{label}</AppText>
-      <AppText variant="headline">{value}</AppText>
-    </View>
+      {step === 'position' ? (
+        <>
+          <AppText variant="title">Where do you play?</AppText>
+          <AppText variant="body" style={styles.blurb}>
+            Pick your main spot. You can add more positions later.
+          </AppText>
+          <View style={styles.chips}>
+            {positions.map((item) => (
+              <Chip
+                key={item.id}
+                label={item.label}
+                selected={position === item.id}
+                onPress={() => {
+                  setPosition(item.id as Position);
+                  setError('');
+                }}
+              />
+            ))}
+          </View>
+        </>
+      ) : null}
+
+      {step === 'year' ? (
+        <>
+          <AppText variant="title">What year do you graduate?</AppText>
+          <AppText variant="body" style={styles.blurb}>
+            Coaches sort by class year first.
+          </AppText>
+          <View style={styles.chips}>
+            {GRAD_YEARS.map((year) => (
+              <Chip key={year} label={String(year)} selected={gradYear === year} onPress={() => { setGradYear(year); setError(''); }} />
+            ))}
+          </View>
+        </>
+      ) : null}
+
+      {step === 'place' ? (
+        <>
+          <AppText variant="title">Where's home?</AppText>
+          <AppText variant="body" style={styles.blurb}>
+            We'll start with your region. Add more if you're open to the road.
+          </AppText>
+          <StateSelect label="Home state" value={homeState} onChange={chooseState} />
+          {homeRegion ? <AppText variant="caption" style={styles.regionNote}>That puts you in the {homeRegion}.</AppText> : null}
+          <AppText variant="label" style={styles.regionLabel}>Regions</AppText>
+          <View style={styles.chips}>
+            {REGIONS.map((region) => (
+              <Chip key={region} label={region} selected={regions.includes(region)} onPress={() => toggleRegion(region)} />
+            ))}
+          </View>
+        </>
+      ) : null}
+
+      {step === 'gpa' ? (
+        <>
+          <AppText variant="title">What's your GPA?</AppText>
+          <AppText variant="body" style={styles.blurb}>
+            Optional. Unweighted is fine. Skip it and academic fit waits until you add a number.
+          </AppText>
+          <TextField
+            label="GPA"
+            value={gpaText}
+            onChangeText={(value) => {
+              setGpaText(value);
+              setError('');
+            }}
+            keyboardType="decimal-pad"
+            placeholder="3.70"
+            hint="0 to 6.0. You can mark a weighted GPA later."
+          />
+        </>
+      ) : null}
+
+      {step === 'club' ? (
+        <>
+          <AppText variant="title">What club are you with?</AppText>
+          <AppText variant="body" style={styles.blurb}>
+            High school team counts. Skip it if you'd rather add the name later.
+          </AppText>
+          <TextField
+            label="Club or team"
+            value={club}
+            onChangeText={(value) => {
+              setClub(value);
+              setError('');
+            }}
+            placeholder="Valley United"
+            autoCapitalize="words"
+          />
+        </>
+      ) : null}
+
+      {step === 'photo' ? (
+        <>
+          <AppText variant="title">A face and a line.</AppText>
+          <AppText variant="body" style={styles.blurb}>
+            Optional. A photo stays on this phone until you publish a bio. One line is plenty.
+          </AppText>
+          <View style={styles.photoRow}>
+            {photo ? (
+              <Image source={{ uri: `data:${photo.contentType};base64,${photo.data}` }} style={styles.photo} />
+            ) : (
+              <View style={styles.photoEmpty}>
+                <Ionicons name="camera-outline" size={28} color={colors.muted} />
+              </View>
+            )}
+            <Button label={photo ? 'Change photo' : 'Add a photo'} kind="ghost" onPress={() => void addPhoto()} />
+          </View>
+          {photoError ? (
+            <AppText variant="caption" color={colors.rose}>
+              {photoError}
+            </AppText>
+          ) : null}
+          <TextField
+            label="One line for a coach"
+            value={bio}
+            onChangeText={setBio}
+            placeholder="I play with my left and I don't get rattled."
+            multiline
+            style={{ minHeight: 88 }}
+          />
+        </>
+      ) : null}
+
+      {error ? (
+        <AppText variant="caption" color={colors.rose}>
+          {error}
+        </AppText>
+      ) : null}
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: colors.bg },
-  welcome: {
-    flex: 1,
-    backgroundColor: colors.greenDark,
-  },
+  welcome: { flex: 1, width: '100%', backgroundColor: colors.greenDark, overflow: 'hidden' },
   welcomeImage: { resizeMode: 'cover' },
-  scrim: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    backgroundColor: 'rgba(6, 24, 18, 0.55)',
-  },
+  scrim: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(6, 24, 18, 0.55)' },
   scrimBottom: {
     position: 'absolute',
     left: 0,
@@ -424,35 +528,37 @@ const styles = StyleSheet.create({
   welcomeBody: { flex: 1, paddingHorizontal: 24, paddingBottom: 28 },
   welcomeLead: { marginTop: 16, fontSize: 28, lineHeight: 34 },
   fan: { height: 170, marginBottom: 28 },
-  fanCard: {
-    position: 'absolute',
-    width: 150,
-    height: 120,
-    borderRadius: 22,
-  },
+  fanCard: { position: 'absolute', width: 150, height: 120, borderRadius: 22 },
   fanLeft: { backgroundColor: '#145C40', left: 18, top: 28, transform: [{ rotate: '-10deg' }] },
   fanRight: { backgroundColor: '#1C6B4A', right: 18, top: 22, transform: [{ rotate: '8deg' }] },
-  fanFront: {
-    backgroundColor: colors.lime,
-    left: 78,
-    top: 18,
-    padding: 14,
-    justifyContent: 'center',
-  },
+  fanFront: { backgroundColor: colors.lime, left: 78, top: 18, padding: 14, justifyContent: 'center' },
   fitLabel: { marginBottom: 0 },
   fitNumber: { fontSize: 36, lineHeight: 40 },
   welcomeCopy: { marginTop: 14, marginBottom: 16 },
   welcomeButton: { marginTop: 'auto' },
   stepHead: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 18 },
   progress: { flex: 1 },
-  stepTitle: { marginBottom: 18 },
-  footerStack: { gap: 4 },
-  reviewLead: { marginTop: 8, marginBottom: 16 },
-  reviewCard: {
+  blurb: { marginTop: 8, marginBottom: 16 },
+  choices: { gap: 10, marginBottom: 14 },
+  choice: { backgroundColor: colors.white, borderRadius: radius.lg, padding: 16, borderWidth: 1, borderColor: colors.line },
+  choiceOn: { backgroundColor: colors.greenDark, borderColor: colors.greenDark },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
+  footer: { gap: 8 },
+  photoRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
+  photo: { width: 84, height: 84, borderRadius: 42 },
+  photoEmpty: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
     backgroundColor: colors.white,
-    borderRadius: radius.lg,
-    padding: 16,
-    gap: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.line,
   },
-  line: { gap: 2 },
+  boardMark: { gap: 8, marginBottom: 12 },
+  boardTitle: { fontSize: 40, lineHeight: 46 },
+  review: { backgroundColor: colors.white, borderRadius: radius.lg, padding: 16, gap: 6, marginVertical: 16 },
+  regionNote: { marginBottom: 8 },
+  regionLabel: { marginTop: 8 },
 });

@@ -71,6 +71,17 @@ function contactLine(role: string, person: PersonContact): string | null {
   return bits.length > 0 ? `My ${role} is ${name} (${bits.join(', ')}).` : `My ${role} is ${name}.`;
 }
 
+function teamSentence(profile: PlayerProfile): string {
+  const club = profile.clubTeam.trim();
+  const leagues = profile.leagues.length > 0 ? leaguePhrase(profile) : '';
+  const place = profile.homeState ? stateName(profile.homeState) : '';
+  const team = club && leagues ? `${club} (${leagues})` : club || leagues;
+  if (team && place) return `I play for ${team} in ${place}.`;
+  if (team) return `I play for ${team}.`;
+  if (place) return `I'm from ${place}.`;
+  return '';
+}
+
 function gameSentence(profile: PlayerProfile): string {
   const details = [
     profile.stats.jerseyNumber != null ? `I wear #${profile.stats.jerseyNumber}` : null,
@@ -79,7 +90,20 @@ function gameSentence(profile: PlayerProfile): string {
     measurablePhrase(profile),
     profile.stats.height ? `I'm ${profile.stats.height}` : null,
   ].filter((line): line is string => Boolean(line));
-  return `${positionSentence(profile)}. I play for ${profile.clubTeam} (${leaguePhrase(profile)}) in ${stateName(profile.homeState)}. ${details.join('. ')}.`;
+  const team = teamSentence(profile);
+  const extra = details.length > 0 ? `${details.join('. ')}.` : '';
+  return [ `${positionSentence(profile)}.`, team, extra ].filter(Boolean).join(' ');
+}
+
+function academicLine(profile: PlayerProfile, tests: string): string {
+  const scores = [
+    profile.gpa == null ? null : `GPA: ${formatGpa(profile.gpa, profile.gpaWeighted)}`,
+    tests || null,
+  ]
+    .filter((part): part is string => Boolean(part))
+    .join(' · ');
+  const study = studyLine(profile.intendedMajors);
+  return [scores ? `${scores}.` : '', study].filter(Boolean).join(' ').trim();
 }
 
 function studyLine(majors: string[]): string {
@@ -231,7 +255,9 @@ export function buildIntroEmail(
   ]
     .filter((line): line is string => Boolean(line))
     .join(' ');
-  const subject = `${profile.gradYear} ${positionCodes}${jersey} | ${profile.name} | ${profile.clubTeam}`;
+  const subject = [`${profile.gradYear} ${positionCodes}${jersey}`.trim(), profile.name.trim(), profile.clubTeam.trim()]
+    .filter(Boolean)
+    .join(' | ');
   const ncaaId = profile.ncaaId?.trim();
   const body = [
     `Hi Coach ${lastName},`,
@@ -240,7 +266,7 @@ export function buildIntroEmail(
     '',
     coaches,
     film,
-    `GPA: ${formatGpa(profile.gpa, profile.gpaWeighted)}${tests ? ` · ${tests}` : ''}. ${studyLine(profile.intendedMajors)}`.trim(),
+    academicLine(profile, tests),
     ncaaId ? `NCAA Eligibility Center ID: ${ncaaId}.` : '',
     honorsSentence(profile.honors) ?? '',
     personalSentence(profile) ?? '',

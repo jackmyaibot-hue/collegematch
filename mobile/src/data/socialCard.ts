@@ -129,7 +129,7 @@ export function socialCard(
   } else if (profile.stats.height) {
     stats.push({ label: 'Height', value: profile.stats.height, icon: 'height' });
   }
-  const gpa = options.includeGpa ? formatGpa(profile.gpa, profile.gpaWeighted) : null;
+  const gpa = options.includeGpa && profile.gpa != null ? formatGpa(profile.gpa, profile.gpaWeighted) : null;
   const shown = gpa ? [...stats.slice(0, 2), { label: 'GPA', value: gpa, icon: 'gpa' as const }] : stats.slice(0, 3);
   const stamp = options.stamp ?? null;
   const schoolName = stamp === 'committed' || stamp === 'signed' ? (options.schoolName?.trim() ?? '') : '';

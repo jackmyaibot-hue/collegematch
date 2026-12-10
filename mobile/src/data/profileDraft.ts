@@ -240,7 +240,7 @@ export function draftFromProfile(profile: PlayerProfile): ProfileDraft {
     highSchoolCoachEmail: profile.stats.highSchoolCoach?.email ?? '',
     highSchoolCoachPhone: profile.stats.highSchoolCoach?.phone ?? '',
     highlightVideoUrl: profile.highlightVideoUrl,
-    gpa: String(profile.gpa),
+    gpa: profile.gpa == null ? '' : String(profile.gpa),
     gpaWeighted: profile.gpaWeighted === true,
     sat: profile.sat == null ? '' : String(profile.sat),
     act: profile.act == null ? '' : String(profile.act),

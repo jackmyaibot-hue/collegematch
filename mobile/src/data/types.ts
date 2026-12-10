@@ -151,7 +151,9 @@ export const OUTREACH_STATUSES = [
   'not_contacted',
   'emailed',
   'replied',
-  'follow_up_due',
+  'visit',
+  'offer',
+  'not_interested',
 ] as const;
 export type OutreachStatus = (typeof OUTREACH_STATUSES)[number];
 
@@ -226,8 +228,11 @@ export type PlayerProfile = {
   otherLeague?: string;
   stats: PlayerStats;
   highlightVideoUrl: string;
-  /** 0 to 6.0. Weighted scales can sit above 4.0. */
-  gpa: number;
+  /**
+   * 0 to 6.0. Weighted scales can sit above 4.0.
+   * Null when the player skipped GPA. Do not treat that as a 0.0.
+   */
+  gpa: number | null;
   /** True when `gpa` includes honors or AP weighting. Defaults to unweighted. */
   gpaWeighted: boolean;
   sat: number | null;
@@ -432,8 +437,15 @@ export type SavedProgram = {
   programId: string;
   savedAt: string;
   status: OutreachStatus;
-  /** YYYY-MM-DD, or null when no reminder is set. */
+  /**
+   * Older builds stored a reminder here. New outreach uses `contactedOn`
+   * and a 10-day follow-up nudge instead. Kept so saved phones still load.
+   */
   followUpDate: string | null;
+  /** YYYY-MM-DD the player logged, or the day an intro email was opened. */
+  contactedOn: string | null;
+  /** Optional note. Empty when they didn't write one. */
+  note: string;
   coachId: string | null;
   subject: string | null;
   body: string | null;
@@ -507,6 +519,8 @@ export const SIZE_LABEL: Record<SchoolSize | 'any', string> = {
 export const STATUS_LABEL: Record<OutreachStatus, string> = {
   not_contacted: 'Not contacted',
   emailed: 'Emailed',
-  replied: 'Replied',
-  follow_up_due: 'Follow-up due',
+  replied: 'Coach replied',
+  visit: 'Visit/Call',
+  offer: 'Offer',
+  not_interested: 'Not interested',
 };

@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { canonicalHeight } from '../height';
 import { emptyRecruiting, isIsoDate } from '../format';
+import { normalizeSaved } from '../outreach';
 import { migrateGender } from '../sports';
 import {
   CAMPUS_LIFE,
@@ -157,12 +158,23 @@ function readPositions(value: unknown, sport: Sport): Position[] {
 }
 
 /** Older profiles stored one league string and no sport, birthday, or gender. */
+function readGpa(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 6) return null;
+  return Math.round(value * 100) / 100;
+}
+
 function normalizeProfile(raw: PlayerProfile & { league?: string; intendedMajor?: string }): PlayerProfile {
   const legacy = raw.league;
   const fromLegacy: LeagueId[] =
     legacy === 'ECNL' ? ['ecnl'] : legacy === 'Girls Academy' ? ['ga'] : legacy === 'other' ? ['other'] : [];
-  const leagues = Array.isArray(raw.leagues) ? raw.leagues.filter(isLeagueId) : fromLegacy;
   const sport = isSport(raw.sport) ? raw.sport : 'soccer';
+  const leagues: LeagueId[] = Array.isArray(raw.leagues)
+    ? raw.leagues.filter(isLeagueId)
+    : fromLegacy.length > 0
+      ? fromLegacy
+      : sport === 'soccer'
+        ? ['other']
+        : [];
   const positions = readPositions(raw.positions, sport);
   const storedPrimary = String(raw.primaryPosition) === 'FB' ? 'OB' : raw.primaryPosition;
   const primary = positions.includes(storedPrimary) ? storedPrimary : positions[0];
@@ -178,8 +190,9 @@ function normalizeProfile(raw: PlayerProfile & { league?: string; intendedMajor?
             : 'women'
           : null,
     gender: readGender(raw, 'gender' in raw),
-    birthdate: isIsoDate(raw.birthdate) ? raw.birthdate : '2010-06-15',
-    leagues: leagues.length > 0 ? leagues : sport === 'soccer' ? ['other'] : [],
+    birthdate: raw.birthdate === '' ? '' : isIsoDate(raw.birthdate) ? raw.birthdate : '2010-06-15',
+    leagues,
+    gpa: readGpa(raw.gpa),
     otherLeague: typeof raw.otherLeague === 'string' ? raw.otherLeague : '',
     positions,
     primaryPosition: primary,
@@ -219,7 +232,12 @@ export const localRecruitingStore: RecruitingStore = {
   async load() {
     const stored = await readJson<RecruitingState>(RECRUITING_KEY);
     if (!stored || !stored.saved || !stored.passed || !stored.sponsors) return emptyRecruiting();
-    return stored;
+    const saved: RecruitingState['saved'] = {};
+    for (const [id, row] of Object.entries(stored.saved)) {
+      if (!row || typeof row !== 'object') continue;
+      saved[id] = normalizeSaved(row, id);
+    }
+    return { saved, passed: stored.passed, sponsors: stored.sponsors };
   },
   async save(state) {
     await AsyncStorage.setItem(RECRUITING_KEY, JSON.stringify(state));

@@ -1,7 +1,11 @@
 import { buildDeck } from './deck';
 import { buildIntroEmail, buildMailto, MAILTO_URL_LIMIT, mailtoUrl } from './email';
 import { buildResumePdf, resumeSections } from './resumePdf';
-import { effectiveStatus, emptyRecruiting, formatGpa } from './format';
+import { emptyRecruiting, formatGpa } from './format';
+import { academicBand, passesFilters, readMatch, reasonLine } from './matches';
+import { needsFollowUp, normalizeSaved } from './outreach';
+import { profileCompleteness } from './completeness';
+import { buildQuickProfile } from './quickProfile';
 import { comparableGpa, FIT_FACTORS, scoreProgram } from './fitScore';
 import { instagramProfileUrl } from './poster';
 import { canonicalHeight, splitHeight } from './height';
@@ -258,47 +262,70 @@ check(
 );
 check(!leagueNameList(['ecnl', 'other']).toLowerCase().includes('ecnl, high school'), 'league list should not use the short high school form');
 
-const due = effectiveStatus(
+const due = normalizeSaved(
   {
     programId: 'northwind',
     savedAt: '2026-10-01T00:00:00.000Z',
     status: 'emailed',
-    followUpDate: '2026-10-01',
+    contactedOn: '2026-10-01',
+    followUpDate: null,
+    note: '',
     coachId: null,
     subject: null,
     body: null,
   },
-  '2026-10-09',
+  'northwind',
 );
-check(due === 'follow_up_due', 'past follow-up should be due');
+check(needsFollowUp(due, '2026-10-11'), 'an email from 10 days ago should need a follow-up');
+check(!needsFollowUp(due, '2026-10-10'), '9 days should stay off the follow-up list');
 
-const stillWaiting = effectiveStatus(
+const stillWaiting = normalizeSaved(
   {
     programId: 'northwind',
     savedAt: '2026-10-01T00:00:00.000Z',
     status: 'emailed',
-    followUpDate: '2026-10-20',
+    contactedOn: '2026-10-05',
+    followUpDate: null,
+    note: 'Sent the film link',
     coachId: null,
     subject: null,
     body: null,
   },
-  '2026-10-09',
+  'northwind',
 );
-check(stillWaiting === 'emailed', 'future follow-up should stay emailed');
+check(!needsFollowUp(stillWaiting, '2026-10-09'), 'a fresh email should stay emailed');
+check(stillWaiting.note === 'Sent the film link', 'outreach notes should be kept');
 
-const replied = effectiveStatus(
+const replied = normalizeSaved(
   {
     programId: 'northwind',
     savedAt: '2026-10-01T00:00:00.000Z',
     status: 'replied',
+    contactedOn: '2026-10-01',
     followUpDate: '2026-10-01',
+    note: '',
     coachId: null,
     subject: null,
     body: null,
   },
-  '2026-10-09',
+  'northwind',
 );
-check(replied === 'replied', 'replied should not flip back to follow-up due');
+check(!needsFollowUp(replied, '2026-10-20'), 'a reply should not be nudged as a follow-up');
+
+const legacy = normalizeSaved(
+  {
+    programId: 'northwind',
+    savedAt: '2026-10-01T00:00:00.000Z',
+    status: 'follow_up_due' as never,
+    followUpDate: '2026-10-08',
+    coachId: null,
+    subject: null,
+    body: null,
+  },
+  'northwind',
+);
+check(legacy.status === 'emailed' && legacy.contactedOn === '2026-10-01', 'an old follow-up reminder should become an emailed date');
+check(needsFollowUp(legacy, '2026-10-11'), 'that legacy email should be due after 10 days');
 
 const draft: ProfileDraft = {
   name: 'Maya Chen',
@@ -860,6 +887,62 @@ async function checkPublishing(): Promise<void> {
     'school colors should come only from a verified program match',
   );
 }
+
+if (northwind) {
+  const explained = readMatch(strong, northwind);
+  check(explained.reasons.includes('Your state'), 'a home-state school should say so');
+  check(explained.reasons.includes('D1'), 'the division should be named');
+  check(explained.reasons.includes('strong academic fit'), 'GPA near the school average should be a strong fit');
+  check(explained.reasons.includes('large campus'), 'a matching size should be named');
+  check(reasonLine(explained).includes(' · '), 'reasons should read as a short line');
+  const bare = {
+    ...northwind,
+    schoolSize: null,
+    enrollment: null,
+    academics: { avgGpa: null, avgSat: null, avgAct: null },
+  };
+  const gpaOnly = { ...strong, sat: null, act: null, gpa: 3.8, schoolSizePreference: 'any' as const };
+  const quiet = readMatch(gpaOnly, bare);
+  check(quiet.academic == null && academicBand(gpaOnly, bare) == null, 'a GPA should not be compared when the school has no GPA');
+  check(!quiet.reasons.some((reason) => /academic|campus/i.test(reason)), 'missing size and GPA should stay out of the reason line');
+  check(
+    !passesFilters(gpaOnly, bare, { divisions: [], regions: [], states: [], sizes: ['large'], academic: 'any' }),
+    'a size filter should hide schools with no enrollment',
+  );
+  check(
+    passesFilters(strong, northwind, { divisions: ['NCAA D1'], regions: ['West'], states: ['OR'], sizes: ['large'], academic: 'strong' }),
+    'Northwind should pass a D1, West, Oregon, large, strong filter',
+  );
+}
+check(REAL_PROGRAMS.every((program) => program.academics.avgGpa == null), 'the real catalog should not invent a typical GPA');
+check(
+  REAL_PROGRAMS.some((program) => program.academics.avgSat != null || program.academics.avgAct != null),
+  'the real catalog should keep Scorecard test averages',
+);
+check(
+  REAL_PROGRAMS.every(
+    (program) => program.enrollment == null || program.schoolSize != null,
+  ),
+  'enrollment should be the source of school size',
+);
+const quick = buildQuickProfile({
+  sport: 'lacrosse',
+  sportSide: 'men',
+  position: 'FOGO',
+  gradYear: 2029,
+  homeState: 'CA',
+  regions: [],
+  gpa: null,
+  clubTeam: '',
+  bio: '',
+});
+check(quick.gender === 'male' && quick.sportSide === 'men' && quick.primaryPosition === 'FOGO', 'a men’s lacrosse setup should keep the side and position');
+check(quick.gpa == null && quick.birthdate === '' && quick.leagues.length === 0, 'skipped GPA, birthday, and league should stay empty');
+check(quick.preferredRegions.includes('West') && quick.openToAllLevels, 'a home state should set the region and leave divisions open');
+const board = profileCompleteness(quick, false);
+check(board.items.find((item) => item.id === 'sport')?.done === true, 'sport should count as done');
+check(board.items.find((item) => item.id === 'gpa')?.done === false, 'a skipped GPA should stay open on the profile');
+check(board.done < board.total, 'a short setup should not pretend the profile is full');
 
 void (async () => {
   await checkPublishing();

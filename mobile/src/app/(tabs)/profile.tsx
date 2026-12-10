@@ -13,6 +13,7 @@ import {
   PreferenceFields,
   SoccerFields,
 } from '../../components/ProfileFields';
+import { ProfileCompleteness } from '../../components/ProfileCompleteness';
 import { PublishBio } from '../../components/PublishBio';
 import { AppText, Button, SampleBanner } from '../../components/ui';
 import { PRIVACY_LINE } from '../../copy';
@@ -185,7 +186,7 @@ export default function ProfileScreen() {
             )}
           </Pressable>
           <View style={styles.headerCopy}>
-            <AppText variant="title">{profile.name}</AppText>
+            <AppText variant="title">{profile.name.trim() || 'Your profile'}</AppText>
             <AppText variant="body">
               {sportChoiceLabel(profile.sport, profile.sportSide)} · {positionSlash(profile.positions, profile.primaryPosition)}
             </AppText>
@@ -199,6 +200,7 @@ export default function ProfileScreen() {
             ) : null}
           </View>
         </View>
+        <ProfileCompleteness profile={profile} />
 
         {editing ? (
           <View style={styles.form}>

@@ -1,0 +1,97 @@
+import { BUDGET_OPTIONS } from './profileDraft';
+import { regionForState } from './regions';
+import type {
+  AthleteGender,
+  HonorsProfile,
+  PlayerProfile,
+  Position,
+  ProgramSide,
+  Region,
+  Sport,
+} from './types';
+
+export type QuickSetup = {
+  sport: Sport;
+  sportSide: ProgramSide | null;
+  position: Position;
+  gradYear: number;
+  homeState: string;
+  regions: Region[];
+  gpa: number | null;
+  clubTeam: string;
+  bio: string;
+};
+
+function emptyHonors(): HonorsProfile {
+  return {
+    asb: false,
+    asbRole: '',
+    valedictorian: false,
+    salutatorian: false,
+    honorRoll: false,
+    nationalHonorSociety: false,
+    apCourses: '',
+    honorsCourses: '',
+    teamCaptain: false,
+    scholarAthlete: '',
+    serviceHours: '',
+    otherAchievement: '',
+  };
+}
+
+/**
+ * A profile from the short setup. Fields the flow doesn't ask for stay empty
+ * or neutral: no invented birthday, GPA, league, or campus-size preference.
+ * Open to every division so the deck isn't empty. Budget stays "not sure."
+ */
+export function buildQuickProfile(setup: QuickSetup): PlayerProfile {
+  const gender: AthleteGender = setup.sport === 'lacrosse' && setup.sportSide === 'men' ? 'male' : 'female';
+  const homeRegion = regionForState(setup.homeState);
+  const preferredRegions = [...new Set([...(homeRegion ? [homeRegion] : []), ...setup.regions])];
+  const budget = BUDGET_OPTIONS.find((option) => option.id === 'unsure') ?? BUDGET_OPTIONS[BUDGET_OPTIONS.length - 1];
+  return {
+    id: `player-${Date.now()}`,
+    name: '',
+    birthdate: '',
+    gender,
+    sport: setup.sport,
+    sportSide: setup.sport === 'lacrosse' ? setup.sportSide : null,
+    gradYear: setup.gradYear,
+    positions: [setup.position],
+    primaryPosition: setup.position,
+    clubTeam: setup.clubTeam.trim(),
+    leagues: [],
+    otherLeague: '',
+    stats: {
+      yearsAtLevel: 0,
+      dominantSide: null,
+      jerseyNumber: null,
+      fortyYard: null,
+      shuttle: null,
+      vertical: null,
+      height: '',
+      clubCoach: { name: '', email: '', phone: '' },
+      highSchoolCoach: { name: '', email: '', phone: '' },
+    },
+    highlightVideoUrl: '',
+    gpa: setup.gpa,
+    gpaWeighted: false,
+    sat: null,
+    act: null,
+    homeState: setup.homeState,
+    preferredRegions,
+    openToAllLevels: true,
+    levels: [],
+    campusLife: [],
+    schoolSizePreference: 'any',
+    intendedMajors: [],
+    honors: emptyHonors(),
+    proudOf: setup.bio.trim(),
+    funFact: '',
+    budget: { id: budget.id, label: budget.label, min: budget.min, max: budget.max },
+    parentEmail: '',
+    parentPhone: '',
+    ncaaId: '',
+    updatedAt: new Date().toISOString(),
+  };
+}

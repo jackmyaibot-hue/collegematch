@@ -141,7 +141,7 @@ function payload(profile: PlayerProfile, recruiting: RecruitingState, programs: 
     shuttle: profile.stats.shuttle ?? null,
     vertical: profile.stats.vertical ?? null,
     height: profile.stats.height,
-    gpa: formatGpa(profile.gpa, profile.gpaWeighted),
+    gpa: profile.gpa == null ? '' : formatGpa(profile.gpa, profile.gpaWeighted),
     homeState: profile.homeState,
     majors: profile.intendedMajors,
     honors: honorLine(profile),
