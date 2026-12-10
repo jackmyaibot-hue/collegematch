@@ -11,13 +11,13 @@ import { AppText, Button, Chip, ProgressBar, Screen, TextField } from '../compon
 import { PLAYMAKERS, PRIVACY_LINE } from '../copy';
 import { pickProfilePhoto } from '../data/pickPhoto';
 import { saveLocalPhoto } from '../data/publishClient';
-import { GRAD_YEARS } from '../data/profileDraft';
+import { GRAD_YEARS, togglePosition } from '../data/profileDraft';
 import { buildQuickProfile } from '../data/quickProfile';
 import { regionForState, stateName } from '../data/regions';
 import { comingSoonSports, offeredSports, positionSlash, sportSetup } from '../data/sports';
 import { rememberBioSource } from '../data/source';
 import { trackProfileCompleted } from '../data/usage';
-import { REGIONS, type Position, type ProgramSide, type Region, type Sport } from '../data/types';
+import { POSITION_LABEL, REGIONS, type Position, type ProgramSide, type Region, type Sport } from '../data/types';
 import type { BioPhoto } from '../data/photo';
 import { openPrivacyPolicy } from '../lib/links';
 import { expoGoToolsClearance } from '../lib/expoGo';
@@ -42,7 +42,8 @@ export default function OnboardingScreen() {
   const [welcomeFrame, setWelcomeFrame] = useState(0);
   const [sport, setSport] = useState<Sport | null>(null);
   const [sportSide, setSportSide] = useState<ProgramSide | null>(null);
-  const [position, setPosition] = useState<Position | null>(null);
+  const [positions, setPositions] = useState<Position[]>([]);
+  const [primary, setPrimary] = useState<Position | null>(null);
   const [gradYear, setGradYear] = useState<number | null>(null);
   const [homeState, setHomeState] = useState('');
   const [regions, setRegions] = useState<Region[]>([]);
@@ -61,7 +62,7 @@ export default function OnboardingScreen() {
   }, [sport]);
 
   const flowIndex = FLOW.indexOf(step as FlowStep);
-  const positions = sport ? sportSetup(sport, sportSide).positions : [];
+  const positionChoices = sport ? sportSetup(sport, sportSide).positions : [];
 
   function go(next: Step) {
     setError('');
@@ -88,7 +89,15 @@ export default function OnboardingScreen() {
   function chooseSport(next: Sport) {
     setSport(next);
     setSportSide(next === 'lacrosse' ? sportSide : null);
-    setPosition(null);
+    setPositions([]);
+    setPrimary(null);
+    setError('');
+  }
+
+  function pickSpot(id: Position) {
+    const next = togglePosition({ positions, primaryPosition: primary }, id);
+    setPositions(next.positions);
+    setPrimary(next.primaryPosition);
     setError('');
   }
 
@@ -126,8 +135,8 @@ export default function OnboardingScreen() {
       return;
     }
     if (step === 'position') {
-      if (!position) {
-        setError('Pick the spot you play most.');
+      if (positions.length === 0 || !primary) {
+        setError('Pick at least one spot. Your first pick is your main one.');
         return;
       }
       go('year');
@@ -195,14 +204,15 @@ export default function OnboardingScreen() {
   }
 
   async function finish() {
-    if (!sport || !position || !gradYear || !homeState || saving) return;
+    if (!sport || !primary || positions.length === 0 || !gradYear || !homeState || saving) return;
     const gpa = parsedGpa();
     setSaving(true);
     try {
       const profile = buildQuickProfile({
         sport,
         sportSide,
-        position,
+        positions,
+        primaryPosition: primary,
         gradYear,
         homeState,
         regions,
@@ -285,7 +295,7 @@ export default function OnboardingScreen() {
     );
   }
 
-  if (step === 'board' && sport && position && gradYear) {
+  if (step === 'board' && sport && primary && positions.length > 0 && gradYear) {
     const gpa = parsedGpa();
     const place = stateName(homeState);
     return (
@@ -303,7 +313,7 @@ export default function OnboardingScreen() {
         </View>
         <AppText variant="body">
           Class of {gradYear}
-          {place ? ` · ${place}` : ''} · {positionSlash([position], position)}. Your best fits are at the front of the deck.
+          {place ? ` · ${place}` : ''} · {positionSlash(positions, primary)}. Your best fits are at the front of the deck.
         </AppText>
         <View style={styles.review}>
           <AppText variant="headline">{sportSetup(sport, sportSide).choiceLabel}</AppText>
@@ -366,8 +376,8 @@ export default function OnboardingScreen() {
           </View>
           {sport === 'lacrosse' ? (
             <View style={styles.chips}>
-              <Chip label="Women's" selected={sportSide === 'women'} onPress={() => { setSportSide('women'); setPosition(null); }} />
-              <Chip label="Men's" selected={sportSide === 'men'} onPress={() => { setSportSide('men'); setPosition(null); }} />
+              <Chip label="Women's" selected={sportSide === 'women'} onPress={() => { setSportSide('women'); setPositions([]); setPrimary(null); }} />
+              <Chip label="Men's" selected={sportSide === 'men'} onPress={() => { setSportSide('men'); setPositions([]); setPrimary(null); }} />
             </View>
           ) : null}
           <Pressable accessibilityRole="button" onPress={() => go('comingSoon')} hitSlop={8}>
@@ -382,21 +392,44 @@ export default function OnboardingScreen() {
         <>
           <AppText variant="title">Where do you play?</AppText>
           <AppText variant="body" style={styles.blurb}>
-            Pick your main spot. You can add more positions later.
+            Pick every spot you play. Your first pick is your main one.
           </AppText>
           <View style={styles.chips}>
-            {positions.map((item) => (
-              <Chip
-                key={item.id}
-                label={item.label}
-                selected={position === item.id}
-                onPress={() => {
-                  setPosition(item.id as Position);
-                  setError('');
-                }}
-              />
-            ))}
+            {positionChoices.map((item) => {
+              const id = item.id as Position;
+              const selected = positions.includes(id);
+              return (
+                <Chip
+                  key={item.id}
+                  label={item.label}
+                  selected={selected}
+                  badge={selected && primary === id ? 'Primary' : undefined}
+                  onPress={() => pickSpot(id)}
+                />
+              );
+            })}
           </View>
+          {positions.length > 1 ? (
+            <>
+              <AppText variant="label">Main spot</AppText>
+              <AppText variant="caption" style={styles.regionNote}>
+                Tap one to make it your main spot. It is listed first.
+              </AppText>
+              <View style={styles.chips}>
+                {positions.map((id) => (
+                  <Chip
+                    key={`primary-${id}`}
+                    label={POSITION_LABEL[id]}
+                    selected={primary === id}
+                    onPress={() => {
+                      setPrimary(id);
+                      setError('');
+                    }}
+                  />
+                ))}
+              </View>
+            </>
+          ) : null}
         </>
       ) : null}
 

@@ -13,7 +13,8 @@ import type {
 export type QuickSetup = {
   sport: Sport;
   sportSide: ProgramSide | null;
-  position: Position;
+  positions: Position[];
+  primaryPosition: Position;
   gradYear: number;
   homeState: string;
   regions: Region[];
@@ -57,8 +58,10 @@ export function buildQuickProfile(setup: QuickSetup): PlayerProfile {
     sport: setup.sport,
     sportSide: setup.sport === 'lacrosse' ? setup.sportSide : null,
     gradYear: setup.gradYear,
-    positions: [setup.position],
-    primaryPosition: setup.position,
+    positions: setup.positions.includes(setup.primaryPosition)
+      ? [...setup.positions]
+      : [setup.primaryPosition, ...setup.positions],
+    primaryPosition: setup.primaryPosition,
     clubTeam: setup.clubTeam.trim(),
     leagues: [],
     otherLeague: '',

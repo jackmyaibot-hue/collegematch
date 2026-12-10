@@ -1,10 +1,14 @@
+import { isIsoDate } from './format';
 import { formatHeight, splitHeight } from './height';
 import { formatUsPhone, normalizeUsPhone } from './phone';
 import { BIRTHDATE_MAX, BIRTHDATE_MIN } from './sports';
 import type {
   AthleteGender,
+  CampusLife,
   DominantSide,
+  HonorsProfile,
   LeagueId,
+  LevelPref,
   PlayerProfile,
   Position,
   ProgramSide,
@@ -12,8 +16,23 @@ import type {
   SchoolSizePreference,
   Sport,
 } from './types';
-import { isIsoDate } from './format';
-import type { CampusLife, HonorsProfile, LevelPref } from './types';
+
+/**
+ * First pick becomes primary. Tapping a selected spot removes it.
+ * If that spot was primary, the next one takes over.
+ */
+export function togglePosition(
+  draft: { positions: Position[]; primaryPosition: Position | null },
+  position: Position,
+): { positions: Position[]; primaryPosition: Position | null } {
+  const has = draft.positions.includes(position);
+  const positions = has ? draft.positions.filter((item) => item !== position) : [...draft.positions, position];
+  let primary = draft.primaryPosition;
+  if (!has && positions.length === 1) primary = position;
+  if (has && primary === position) primary = positions[0] ?? null;
+  if (primary && !positions.includes(primary)) primary = positions[0] ?? null;
+  return { positions, primaryPosition: primary };
+}
 
 export const FIELD_ORDER: (keyof ProfileDraft)[] = [
   'sport',

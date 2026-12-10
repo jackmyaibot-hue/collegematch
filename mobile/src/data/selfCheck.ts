@@ -9,9 +9,9 @@ import { buildQuickProfile } from './quickProfile';
 import { comparableGpa, FIT_FACTORS, scoreProgram } from './fitScore';
 import { instagramProfileUrl } from './poster';
 import { canonicalHeight, splitHeight } from './height';
-import { draftFromProfile, profileFromDraft, validateDraft, type ProfileDraft } from './profileDraft';
+import { draftFromProfile, profileFromDraft, togglePosition, validateDraft, type ProfileDraft } from './profileDraft';
 import { regionForState } from './regions';
-import { leagueNameList, migrateGender, programMatchesAthlete } from './sports';
+import { leagueNameList, migrateGender, programMatchesAthlete, sportSetup } from './sports';
 import { REAL_PROGRAMS } from './providers/realCatalog';
 import { featuredLeague, leagueBadge, matchSchool, socialCard } from './socialCard';
 import { approveBio, bioStatus, previewBio, publicBio, publishBio, TOKEN_TTL_MS, unpublishBio } from '../server/bio';
@@ -928,10 +928,27 @@ check(
   ),
   'enrollment should be the source of school size',
 );
+const firstSpot = togglePosition({ positions: [], primaryPosition: null }, 'CB');
+check(firstSpot.positions[0] === 'CB' && firstSpot.primaryPosition === 'CB', 'the first position pick should become primary');
+const secondSpot = togglePosition(firstSpot, 'ST');
+check(
+  secondSpot.positions.join(',') === 'CB,ST' && secondSpot.primaryPosition === 'CB',
+  'another position should stay secondary',
+);
+const droppedPrimary = togglePosition(secondSpot, 'CB');
+check(droppedPrimary.primaryPosition === 'ST' && droppedPrimary.positions.join(',') === 'ST', 'removing the primary should promote the next spot');
+check(sportSetup('soccer').positions.length > 1, 'soccer should offer more than one position');
+check(sportSetup('flag-football').positions.length > 1, 'flag football should offer more than one position');
+check(sportSetup('lacrosse', 'women').positions.length > 1, "women's lacrosse should offer more than one position");
+check(
+  sportSetup('lacrosse', 'men').positions.some((item) => item.id === 'FOGO') && sportSetup('lacrosse', 'men').positions.length > 1,
+  "men's lacrosse should offer faceoff and more than one position",
+);
 const quick = buildQuickProfile({
   sport: 'lacrosse',
   sportSide: 'men',
-  position: 'FOGO',
+  positions: ['FOGO', 'MID'],
+  primaryPosition: 'FOGO',
   gradYear: 2029,
   homeState: 'CA',
   regions: [],
@@ -939,7 +956,10 @@ const quick = buildQuickProfile({
   clubTeam: '',
   bio: '',
 });
-check(quick.gender === 'male' && quick.sportSide === 'men' && quick.primaryPosition === 'FOGO', 'a men’s lacrosse setup should keep the side and position');
+check(
+  quick.gender === 'male' && quick.sportSide === 'men' && quick.primaryPosition === 'FOGO' && quick.positions.join(',') === 'FOGO,MID',
+  'a men’s lacrosse setup should keep every position and the primary',
+);
 check(quick.gpa == null && quick.birthdate === '' && quick.leagues.length === 0, 'skipped GPA, birthday, and league should stay empty');
 check(quick.preferredRegions.includes('West') && quick.openToAllLevels, 'a home state should set the region and leave divisions open');
 const board = profileCompleteness(quick, false);

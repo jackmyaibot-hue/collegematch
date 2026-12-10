@@ -5,6 +5,7 @@ import {
   BUDGET_OPTIONS,
   GRAD_YEARS,
   MAJOR_SUGGESTIONS,
+  togglePosition,
   type FieldErrors,
   type ProfileDraft,
 } from '../data/profileDraft';
@@ -235,16 +236,6 @@ export function IdentityFields({
       />
     </View>
   );
-}
-
-function togglePosition(draft: ProfileDraft, position: Position): Partial<ProfileDraft> {
-  const has = draft.positions.includes(position);
-  const positions = has ? draft.positions.filter((item) => item !== position) : [...draft.positions, position];
-  let primary = draft.primaryPosition;
-  if (!has && positions.length === 1) primary = position;
-  if (has && primary === position) primary = positions[0] ?? null;
-  if (primary && !positions.includes(primary)) primary = positions[0] ?? null;
-  return { positions, primaryPosition: primary };
 }
 
 export function SoccerFields({
