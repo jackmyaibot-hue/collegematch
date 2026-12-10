@@ -1,19 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ComingSoon } from '../../components/ComingSoon';
 import { MatchControls } from '../../components/MatchControls';
 import { MatchList } from '../../components/MatchList';
 import { SwipeDeck } from '../../components/SwipeDeck';
-import { AppText, Button, Chip, SampleBanner } from '../../components/ui';
+import { AppText, Button, SampleBanner } from '../../components/ui';
 import { buildDeck, type DeckCard } from '../../data/deck';
 import { EMPTY_MATCH_FILTERS, MATCH_SCORE_NOTE, passesFilters, type MatchFilters, type MatchSort } from '../../data/matches';
-import { clearBestFits, peekBestFits } from '../../data/setupHandoff';
 import { playerFirstName } from '../../data/format';
 import { trackUsage } from '../../data/usage';
 import { programMatchesAthlete, SPORT_LABEL, wantsLevel } from '../../data/sports';
 import { useAppState } from '../../state/AppState';
-import { colors } from '../../theme';
+import { colors, radius } from '../../theme';
 
 type BrowseMode = 'deck' | 'list' | 'fits';
 
@@ -21,16 +20,9 @@ export default function DiscoverScreen() {
   const insets = useSafeAreaInsets();
   const { profile, programs, sponsors, recruiting, saveProfile, saveProgram, passProgram, saveSponsor, dismissSponsor, resetPasses, undo, canUndo } =
     useAppState();
-  const [mode, setMode] = useState<BrowseMode>(() => (peekBestFits() ? 'fits' : 'deck'));
+  const [mode, setMode] = useState<BrowseMode>('deck');
   const [filters, setFilters] = useState<MatchFilters>(EMPTY_MATCH_FILTERS);
   const [sort, setSort] = useState<MatchSort>('fit');
-
-  useEffect(() => {
-    if (!peekBestFits()) return;
-    setMode('fits');
-    const timer = setTimeout(() => clearBestFits(), 800);
-    return () => clearTimeout(timer);
-  }, []);
 
   const filtered = useMemo(() => {
     if (!profile) return [];
@@ -95,9 +87,26 @@ export default function DiscoverScreen() {
           {mode === 'deck' ? `${remaining} programs left` : 'Your schools'} · best fits first
         </AppText>
         <View style={styles.modes}>
-          <Chip label="Deck" selected={mode === 'deck'} onPress={() => setMode('deck')} />
-          <Chip label="List" selected={mode === 'list'} onPress={() => setMode('list')} />
-          <Chip label="Best fits" selected={mode === 'fits'} onPress={() => setMode('fits')} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected: mode === 'deck' }}
+            onPress={() => setMode('deck')}
+            style={[styles.mode, mode === 'deck' && styles.modeOn]}
+          >
+            <AppText variant="caption" color={mode === 'deck' ? '#F4F1EA' : colors.ink} style={styles.modeLabel}>
+              Deck
+            </AppText>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={() => setMode('list')} hitSlop={6}>
+            <AppText variant="caption" color={mode === 'list' ? colors.greenDark : colors.muted} style={styles.modeQuiet}>
+              List
+            </AppText>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={() => setMode('fits')} hitSlop={6}>
+            <AppText variant="caption" color={mode === 'fits' ? colors.greenDark : colors.muted} style={styles.modeQuiet}>
+              Best fits
+            </AppText>
+          </Pressable>
         </View>
         <MatchControls
           profile={profile}
@@ -166,7 +175,11 @@ const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   wordmark: { fontSize: 28, lineHeight: 32 },
   undo: { fontFamily: 'Outfit_700Bold' },
-  modes: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  modes: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  mode: { borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line },
+  modeOn: { backgroundColor: colors.greenDark, borderColor: colors.greenDark },
+  modeLabel: { fontFamily: 'Outfit_700Bold' },
+  modeQuiet: { fontFamily: 'Outfit_600SemiBold' },
   deck: { flex: 1, paddingBottom: 8 },
   empty: { flex: 1, justifyContent: 'center', gap: 14, paddingBottom: 40 },
 });

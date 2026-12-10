@@ -14,7 +14,6 @@ import { saveLocalPhoto } from '../data/publishClient';
 import { GRAD_YEARS } from '../data/profileDraft';
 import { buildQuickProfile } from '../data/quickProfile';
 import { regionForState, stateName } from '../data/regions';
-import { requestBestFits } from '../data/setupHandoff';
 import { comingSoonSports, offeredSports, positionSlash, sportSetup } from '../data/sports';
 import { rememberBioSource } from '../data/source';
 import { trackProfileCompleted } from '../data/usage';
@@ -212,7 +211,6 @@ export default function OnboardingScreen() {
         bio,
       });
       if (photo) await saveLocalPhoto(profile.id, photo);
-      requestBestFits();
       await saveProfile(profile);
       trackProfileCompleted(profile.sport, ['open'], profile.gender, profile.sportSide);
       router.replace('/(tabs)');
@@ -293,7 +291,7 @@ export default function OnboardingScreen() {
     return (
       <Screen
         extraTop={toolsClearance + 24}
-        footer={<Button label={saving ? 'Saving…' : 'See my matches'} onPress={() => void finish()} disabled={saving} />}
+        footer={<Button label={saving ? 'Saving…' : 'Start swiping'} onPress={() => void finish()} disabled={saving} />}
       >
         <View style={styles.boardMark}>
           <AppText variant="label" color={colors.greenDark} style={styles.fitLabel}>
@@ -305,7 +303,7 @@ export default function OnboardingScreen() {
         </View>
         <AppText variant="body">
           Class of {gradYear}
-          {place ? ` · ${place}` : ''} · {positionSlash([position], position)}. Your matches are lined up, best fits first.
+          {place ? ` · ${place}` : ''} · {positionSlash([position], position)}. Your best fits are at the front of the deck.
         </AppText>
         <View style={styles.review}>
           <AppText variant="headline">{sportSetup(sport, sportSide).choiceLabel}</AppText>
