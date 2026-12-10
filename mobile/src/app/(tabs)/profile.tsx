@@ -30,6 +30,7 @@ import {
   leagueNameList,
   positionSlash,
   programMatchesAthlete,
+  showsForty,
   sideStatLabel,
   sportChoiceLabel,
   yearsStatLabel,
@@ -186,7 +187,7 @@ export default function ProfileScreen() {
           <View style={styles.headerCopy}>
             <AppText variant="title">{profile.name}</AppText>
             <AppText variant="body">
-              {sportChoiceLabel(profile.sport)} · {positionSlash(profile.positions, profile.primaryPosition)}
+              {sportChoiceLabel(profile.sport, profile.sportSide)} · {positionSlash(profile.positions, profile.primaryPosition)}
             </AppText>
             <AppText variant="headline">Class of {profile.gradYear}</AppText>
             {photo ? (
@@ -207,7 +208,9 @@ export default function ProfileScreen() {
               onChange={patch}
               errors={errors}
               openSports={SPORTS.filter((sport: Sport) =>
-                programs.some((program) => programMatchesAthlete(program, { sport, gender: draft.gender ?? profile.gender })),
+                programs.some((program) =>
+                  programMatchesAthlete(program, { sport, gender: draft.gender ?? profile.gender, sportSide: draft.sportSide }),
+                ),
               )}
             />
             <AppText variant="headline">Positions and club</AppText>
@@ -234,9 +237,11 @@ export default function ProfileScreen() {
                 { label: 'Height', value: profile.stats.height },
                 { label: 'Jersey', value: profile.stats.jerseyNumber == null ? '' : `#${profile.stats.jerseyNumber}` },
                 { label: sideStatLabel(profile.sport), value: side || '' },
+                ...(showsForty(profile.sport)
+                  ? [{ label: '40', value: profile.stats.fortyYard == null ? '' : String(profile.stats.fortyYard) }]
+                  : []),
                 ...(profile.sport === 'flag-football'
                   ? [
-                      { label: '40', value: profile.stats.fortyYard == null ? '' : String(profile.stats.fortyYard) },
                       { label: 'Shuttle', value: profile.stats.shuttle == null ? '' : String(profile.stats.shuttle) },
                       { label: 'Vertical', value: profile.stats.vertical == null ? '' : `${profile.stats.vertical}"` },
                     ]

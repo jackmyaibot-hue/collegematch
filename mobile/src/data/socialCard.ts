@@ -49,6 +49,19 @@ const LEAGUE_BADGE: Record<LeagueId, string> = {
   'ff-usa': 'USA FB',
   'ff-7v7': '7V7',
   'ff-other': 'CLUB',
+  'lax-hs': 'HIGH SCHOOL',
+  'lax-club': 'CLUB',
+  'lax-ua': 'UA',
+  'lax-ua150': 'UA150',
+  'lax-adrenaline': 'ADRENALINE',
+  'lax-select': 'SELECT',
+  'lax-other': 'CLUB',
+  'mlax-hs': 'HIGH SCHOOL',
+  'mlax-club': 'CLUB',
+  'mlax-ua': 'UA',
+  'mlax-adrenaline': 'ADRENALINE',
+  'mlax-primetime': 'PRIMETIME',
+  'mlax-other': 'CLUB',
 };
 
 /** Short badge for a saved league id. */
@@ -107,11 +120,11 @@ export function socialCard(
     stats.push({ label: 'Jersey', value: `#${profile.stats.jerseyNumber}`, icon: 'jersey' });
   } else {
     const foot = dominantSideDisplay(profile.sport, profile.stats.dominantSide);
-    if (foot) stats.push({ label: profile.sport === 'flag-football' ? 'Hand' : 'Foot', value: foot, icon: 'foot' });
+    if (foot) stats.push({ label: profile.sport === 'soccer' ? 'Foot' : 'Hand', value: foot, icon: 'foot' });
   }
   const years = profile.stats.yearsAtLevel;
   stats.push({ label: 'Years', value: years === 1 ? '1 year' : `${years} years`, icon: 'years' });
-  if (profile.sport === 'flag-football' && profile.stats.fortyYard != null) {
+  if ((profile.sport === 'flag-football' || profile.sport === 'lacrosse') && profile.stats.fortyYard != null) {
     stats.push({ label: '40', value: profile.stats.fortyYard.toFixed(2).replace(/\.?0+$/, ''), icon: 'height' });
   } else if (profile.stats.height) {
     stats.push({ label: 'Height', value: profile.stats.height, icon: 'height' });
@@ -123,8 +136,11 @@ export function socialCard(
   const leagueId = options.leagueId === undefined ? featuredLeague(profile.leagues) : options.leagueId;
   return {
     name: socialName(profile.name, options.nameStyle),
-    sport: SPORT_LABEL[profile.sport],
-    position: positionSlash(profile.positions, profile.primaryPosition),
+    sport: profile.sport === 'lacrosse' && profile.sportSide === 'men' ? "Men's lacrosse" : SPORT_LABEL[profile.sport],
+    position:
+      profile.sport === 'lacrosse' && profile.sportSide === 'men'
+        ? `Men's ${positionSlash(profile.positions, profile.primaryPosition)}`
+        : positionSlash(profile.positions, profile.primaryPosition),
     gradYear: profile.gradYear,
     club: profile.clubTeam.trim(),
     jerseyNumber: profile.stats.jerseyNumber,

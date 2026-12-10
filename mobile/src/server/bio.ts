@@ -1,6 +1,6 @@
 import { acceptPhoto, type BioPhoto } from '../data/photo';
 import { stateName } from '../data/regions';
-import { dominantSideDisplay, leagueShortList, positionSlash, SPORT_LABEL } from '../data/sports';
+import { dominantSideDisplay, leagueShortList, positionSlash, sideStatLabel, SPORT_LABEL, yearsStatLabel } from '../data/sports';
 import { LEAGUE_IDS, POSITIONS, SPORTS, type LeagueId, type PlayerProfile, type Position, type Sport } from '../data/types';
 import { passwordsMatch } from './usage';
 import { randomId, sha256Hex } from './crypto';
@@ -180,10 +180,10 @@ function snapshotFrom(body: Record<string, unknown>): BioSnapshot {
     leagues: leagueShortList(leagues, otherLeague),
     jersey: jersey != null && Number.isInteger(jersey) && jersey >= 0 && jersey <= 99 ? `#${jersey}` : '',
     foot: dominantSideDisplay(sport as Sport, side) ?? '',
-    sideLabel: sport === 'flag-football' ? 'Hand' : 'Foot',
+    sideLabel: sideStatLabel(sport as Sport),
     yearsAtLevel: Number.isFinite(years) && years >= 0 && years <= 20 ? String(Math.round(years)) : '0',
-    yearsLabel: sport === 'flag-football' ? 'Years playing' : 'Years at level',
-    forty: sport === 'flag-football' ? measurable(body.fortyYard, 4, 8, 2) : '',
+    yearsLabel: yearsStatLabel(sport as Sport),
+    forty: sport === 'flag-football' || sport === 'lacrosse' ? measurable(body.fortyYard, 4, 8, 2) : '',
     shuttle: sport === 'flag-football' ? measurable(body.shuttle, 3.5, 7, 2) : '',
     vertical: sport === 'flag-football' ? measurable(body.vertical, 10, 50, 0) : '',
     height: cleanText(body.height, 20),

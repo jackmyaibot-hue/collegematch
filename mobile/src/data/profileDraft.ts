@@ -7,6 +7,7 @@ import type {
   LeagueId,
   PlayerProfile,
   Position,
+  ProgramSide,
   Region,
   SchoolSizePreference,
   Sport,
@@ -16,6 +17,7 @@ import type { CampusLife, HonorsProfile, LevelPref } from './types';
 
 export const FIELD_ORDER: (keyof ProfileDraft)[] = [
   'sport',
+  'sportSide',
   'name',
   'birthdate',
   'gender',
@@ -90,6 +92,8 @@ export type ProfileDraft = {
   birthdate: string;
   gender: AthleteGender | null;
   sport: Sport | null;
+  /** Women's or men's lacrosse. Empty for every other sport. */
+  sportSide: ProgramSide | null;
   gradYear: number | null;
   positions: Position[];
   primaryPosition: Position | null;
@@ -153,6 +157,7 @@ export function emptyDraft(): ProfileDraft {
     birthdate: '',
     gender: null,
     sport: null,
+    sportSide: null,
     gradYear: null,
     positions: [],
     primaryPosition: null,
@@ -213,6 +218,7 @@ export function draftFromProfile(profile: PlayerProfile): ProfileDraft {
     birthdate: profile.birthdate,
     gender: profile.gender,
     sport: profile.sport,
+    sportSide: profile.sport === 'lacrosse' ? (profile.sportSide ?? (profile.gender === 'male' ? 'men' : 'women')) : null,
     gradYear: profile.gradYear,
     positions: [...profile.positions],
     primaryPosition: profile.primaryPosition,
@@ -347,7 +353,13 @@ export function validateDraft(draft: ProfileDraft): FieldErrors {
   }
   if (draft.clubTeam.trim().length < 2) errors.clubTeam = 'Add your club team.';
   if (draft.leagues.length === 0) errors.leagues = 'Pick at least one league.';
-  if (draft.leagues.includes('ff-other') && draft.otherLeague.trim().length < 2) {
+  if (draft.sport === 'lacrosse' && draft.sportSide !== 'women' && draft.sportSide !== 'men') {
+    errors.sportSide = "Pick Women's or Men's.";
+  }
+  if (
+    (draft.leagues.includes('ff-other') || draft.leagues.includes('lax-other') || draft.leagues.includes('mlax-other')) &&
+    draft.otherLeague.trim().length < 2
+  ) {
     errors.otherLeague = 'Name that other league or club, or pick a different one.';
   }
   if (draft.otherLeague.trim().length > 80) errors.otherLeague = 'Keep the other league to a short name.';
@@ -355,11 +367,11 @@ export function validateDraft(draft: ProfileDraft): FieldErrors {
   const years = parseIntField(draft.yearsAtLevel);
   if (years == null || years > 15) {
     errors.yearsAtLevel =
-      draft.sport === 'flag-football'
+      draft.sport === 'flag-football' || draft.sport === 'lacrosse'
         ? "Use a whole number from 0 to 15. 0 means this is your first year playing."
         : 'Use a whole number from 0 to 15. 0 means this is your first year at this level.';
   }
-  if (draft.sport === 'soccer' && !draft.dominantSide) {
+  if ((draft.sport === 'soccer' || draft.sport === 'lacrosse') && !draft.dominantSide) {
     errors.dominantSide = 'Pick Left, Right, or Both.';
   }
   if (draft.sport === 'flag-football' && draft.dominantSide !== 'left' && draft.dominantSide !== 'right') {
@@ -470,16 +482,26 @@ export function profileFromDraft(draft: ProfileDraft, existingId?: string): Play
     birthdate: draft.birthdate,
     gender: draft.gender,
     sport: draft.sport,
+    sportSide: draft.sport === 'lacrosse' ? draft.sportSide : null,
     gradYear: draft.gradYear,
     positions: [...draft.positions],
     primaryPosition: draft.primaryPosition,
     clubTeam: draft.clubTeam.trim(),
     leagues: [...draft.leagues],
-    otherLeague: draft.leagues.includes('ff-other') ? draft.otherLeague.trim() : '',
+    otherLeague:
+      draft.leagues.includes('ff-other') || draft.leagues.includes('lax-other') || draft.leagues.includes('mlax-other')
+        ? draft.otherLeague.trim()
+        : '',
     stats: {
       yearsAtLevel: Number(draft.yearsAtLevel),
-      dominantSide: draft.sport === 'soccer' || draft.sport === 'flag-football' ? draft.dominantSide : null,
-      fortyYard: draft.sport === 'flag-football' && draft.fortyYard.trim() ? Number(draft.fortyYard) : null,
+      dominantSide:
+        draft.sport === 'soccer' || draft.sport === 'flag-football' || draft.sport === 'lacrosse'
+          ? draft.dominantSide
+          : null,
+      fortyYard:
+        (draft.sport === 'flag-football' || draft.sport === 'lacrosse') && draft.fortyYard.trim()
+          ? Number(draft.fortyYard)
+          : null,
       shuttle: draft.sport === 'flag-football' && draft.shuttle.trim() ? Number(draft.shuttle) : null,
       vertical: draft.sport === 'flag-football' && draft.vertical.trim() ? Number(draft.vertical) : null,
       jerseyNumber: Number(draft.jerseyNumber),

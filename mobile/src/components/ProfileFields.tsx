@@ -8,7 +8,7 @@ import {
   type FieldErrors,
   type ProfileDraft,
 } from '../data/profileDraft';
-import { comingSoonSports, dominantSidePrompt, GENDER_OPTIONS, offeredSports, positionSlash, sportSetup } from '../data/sports';
+import { comingSoonSports, dominantSidePrompt, GENDER_OPTIONS, offeredSports, positionSlash, showsForty, sportSetup } from '../data/sports';
 import { loadNotifiedSports, trackNotify } from '../data/usage';
 import {
   CAMPUS_LIFE,
@@ -69,7 +69,7 @@ export function IdentityFields({
       <FieldAnchor name="sport" invalid={Boolean(errors.sport)}>
       <AppText variant="label">Your sport</AppText>
       <AppText variant="caption" style={styles.help}>
-        Women's soccer and women's flag football are ready. Pick the one you play.
+        Soccer, flag football, and lacrosse are ready. For lacrosse, pick women's or men's.
       </AppText>
       <View style={styles.sportGrid}>
         {choices.map((sport) => {
@@ -86,6 +86,7 @@ export function IdentityFields({
                     ? { sport: sport.id }
                     : {
                         sport: sport.id,
+                        sportSide: sport.id === 'lacrosse' ? (draft.gender === 'male' ? 'men' : draft.gender === 'female' ? 'women' : null) : null,
                         positions: [],
                         primaryPosition: null,
                         leagues: [],
@@ -109,6 +110,34 @@ export function IdentityFields({
           );
         })}
       </View>
+      {draft.sport === 'lacrosse' ? (
+        <FieldAnchor name="sportSide" invalid={Boolean(errors.sportSide)}>
+          <AppText variant="label">Women's or men's</AppText>
+          <AppText variant="caption" style={styles.help}>
+            Same sport, two decks. Pick the one you play.
+          </AppText>
+          <Wrap>
+            {(['women', 'men'] as const).map((side) => (
+              <Chip
+                key={side}
+                label={side === 'women' ? "Women's" : "Men's"}
+                selected={draft.sportSide === side}
+                onPress={() => {
+                  if (draft.sportSide === side) return;
+                  onChange({
+                    sportSide: side,
+                    positions: [],
+                    primaryPosition: null,
+                    leagues: [],
+                    otherLeague: '',
+                  });
+                }}
+              />
+            ))}
+          </Wrap>
+          {errors.sportSide ? <Error text={errors.sportSide} /> : null}
+        </FieldAnchor>
+      ) : null}
       <AppText variant="label" style={styles.soonLabel}>
         Coming soon
       </AppText>
@@ -227,7 +256,7 @@ export function SoccerFields({
   onChange: (patch: Partial<ProfileDraft>) => void;
   errors: FieldErrors;
 }) {
-  const setup = sportSetup(draft.sport ?? 'soccer');
+  const setup = sportSetup(draft.sport ?? 'soccer', draft.sportSide);
   const selectedPositions = draft.positions;
 
   function toggleLeague(id: LeagueId) {
@@ -320,13 +349,13 @@ export function SoccerFields({
         </View>
         {errors.leagues ? <Error text={errors.leagues} /> : null}
       </FieldAnchor>
-      {draft.leagues.includes('ff-other') ? (
+      {draft.leagues.includes('ff-other') || draft.leagues.includes('lax-other') || draft.leagues.includes('mlax-other') ? (
         <TextField
           field="otherLeague"
           label="Other league or club"
           value={draft.otherLeague}
           onChangeText={(otherLeague) => onChange({ otherLeague })}
-          placeholder="City flag league"
+          placeholder={draft.sport === 'lacrosse' ? 'City club' : 'City flag league'}
           autoCapitalize="words"
           error={errors.otherLeague}
           hint="Type the name. We won't guess it."
@@ -346,7 +375,7 @@ export function GameFields({
   errors: FieldErrors;
 }) {
   const side = dominantSidePrompt(draft.sport ?? 'soccer');
-  const setup = sportSetup(draft.sport ?? 'soccer');
+  const setup = sportSetup(draft.sport ?? 'soccer', draft.sportSide);
   const slash = positionSlash(draft.positions, draft.primaryPosition);
   return (
     <View>
@@ -402,18 +431,20 @@ export function GameFields({
         error={errors.yearsAtLevel}
         hint={setup.yearsHint}
       />
+      {showsForty(draft.sport ?? 'soccer') ? (
+        <TextField
+          field="fortyYard"
+          label="40-yard dash"
+          value={draft.fortyYard}
+          onChangeText={(fortyYard) => onChange({ fortyYard })}
+          keyboardType="decimal-pad"
+          placeholder="4.95"
+          error={errors.fortyYard}
+          hint="Optional. Seconds, like 4.95. Leave it blank if you have not been timed."
+        />
+      ) : null}
       {draft.sport === 'flag-football' ? (
         <>
-          <TextField
-            field="fortyYard"
-            label="40-yard dash"
-            value={draft.fortyYard}
-            onChangeText={(fortyYard) => onChange({ fortyYard })}
-            keyboardType="decimal-pad"
-            placeholder="4.95"
-            error={errors.fortyYard}
-            hint="Optional. Seconds, like 4.95. Leave it blank if you have not been timed."
-          />
           <TextField
             field="shuttle"
             label="Shuttle"

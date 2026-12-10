@@ -305,6 +305,7 @@ const draft: ProfileDraft = {
   birthdate: '2010-04-12',
   gender: 'female',
   sport: 'soccer',
+  sportSide: null,
   gradYear: 2028,
   positions: ['CB', 'GK'],
   primaryPosition: 'CB',
@@ -517,6 +518,24 @@ const flagDraft: ProfileDraft = {
   vertical: '24',
 };
 check(Object.keys(validateDraft(flagDraft)).length === 0, 'a flag football profile should validate');
+const laxDraft: ProfileDraft = {
+  ...draft,
+  sport: 'lacrosse',
+  sportSide: 'women',
+  positions: ['ATT', 'DS'],
+  primaryPosition: 'ATT',
+  leagues: ['lax-club', 'lax-other'],
+  otherLeague: 'City sticks',
+  dominantSide: 'left',
+  fortyYard: '5.10',
+  shuttle: '',
+  vertical: '',
+};
+check(Object.keys(validateDraft(laxDraft)).length === 0, 'a lacrosse profile should validate');
+const laxProfile = profileFromDraft(laxDraft, 'player-lax');
+check(laxProfile.stats.dominantSide === 'left' && laxProfile.stats.fortyYard === 5.1, 'lacrosse hand and 40 should be kept');
+check(laxProfile.otherLeague === 'City sticks' && laxProfile.positions.includes('DS'), 'lacrosse other club and draw specialist should be kept');
+check(!laxProfile.stats.shuttle && !laxProfile.stats.vertical, 'lacrosse should not keep flag-only measurables');
 const flagProfile = profileFromDraft(flagDraft, 'player-flag');
 check(flagProfile.stats.fortyYard === 4.95 && flagProfile.stats.vertical === 24, 'flag measurables should be kept');
 check(flagProfile.stats.dominantSide === 'right' && flagProfile.otherLeague === 'City flag', 'throwing hand and other league should be kept');
@@ -589,6 +608,19 @@ const flagPrograms = REAL_PROGRAMS.filter((program) => program.sport === 'flag-f
 check(flagPrograms.length >= 200, `expected a flag football catalog, got ${flagPrograms.length}`);
 check(flagPrograms.some((program) => program.division === 'NCAA D1'), 'flag football should include NCAA D1');
 check(flagPrograms.every((program) => !program.ranking), 'flag football should not carry a poll rank without a dated official poll');
+const laxPrograms = REAL_PROGRAMS.filter((program) => program.sport === 'lacrosse');
+check(laxPrograms.length >= 500, `expected a women's lacrosse catalog, got ${laxPrograms.length}`);
+check(laxPrograms.filter((program) => program.division === 'NCAA D1').length >= 120, 'lacrosse should include the Division I field');
+check(laxPrograms.filter((program) => program.division === 'NCAA D2').length >= 100, 'lacrosse should include the Division II field');
+check(laxPrograms.filter((program) => program.division === 'NCAA D3').length >= 250, 'lacrosse should include the Division III field');
+check(laxPrograms.some((program) => program.division === 'NAIA'), 'lacrosse should include NAIA');
+check(laxPrograms.every((program) => program.division !== 'NJCAA'), 'lacrosse should not include a JUCO tier');
+check(laxPrograms.every((program) => (program.side === 'women' || program.side === 'men') && program.athleticsUrl), 'each lacrosse program needs an athletics page');
+const mensLacrosse = laxPrograms.filter((program) => program.side === 'men');
+check(mensLacrosse.length >= 300, `expected a men's lacrosse catalog, got ${mensLacrosse.length}`);
+check(mensLacrosse.some((program) => program.division === 'NCAA D1'), "men's lacrosse should include Division I");
+check(mensLacrosse.some((program) => program.division === 'NAIA'), "men's lacrosse should include NAIA");
+check(laxPrograms.every((program) => !program.ranking && !program.record), 'lacrosse should not carry a poll rank or another sport record');
 const floridaState = REAL_PROGRAMS.find((program) => program.id === 'florida-state');
 check(Boolean(floridaState && floridaState.city === 'Tallahassee' && floridaState.state === 'FL'), 'Florida State location should come from Scorecard');
 check(floridaState?.instagramHandle === 'nolesoccer', 'Florida State Instagram should be the handle on the athletics page');
@@ -629,9 +661,9 @@ check(!JSON.stringify(parsed).includes('maya@example.com') && !JSON.stringify(pa
 check(parseUsage({ id: 'not-a-uuid', name: 'open' }) == null, 'usage events need a random install id');
 check(parseUsage({ id: install, name: 'location' }) == null, 'unknown usage events should be rejected');
 let usage = emptyUsage();
-usage = applyUsage(usage, { id: install, name: 'open', sport: null, levels: [] }, '2026-10-29');
-usage = applyUsage(usage, { id: install, name: 'open', sport: null, levels: [] }, '2026-10-29');
-usage = applyUsage(usage, { id: other, name: 'open', sport: null, levels: [] }, '2026-10-28');
+usage = applyUsage(usage, { id: install, name: 'open', sport: null, levels: [], gender: null, side: null }, '2026-10-29');
+usage = applyUsage(usage, { id: install, name: 'open', sport: null, levels: [], gender: null, side: null }, '2026-10-29');
+usage = applyUsage(usage, { id: other, name: 'open', sport: null, levels: [], gender: null, side: null }, '2026-10-28');
 if (parsed) {
   usage = applyUsage(usage, parsed, '2026-10-29');
   usage = applyUsage(usage, parsed, '2026-10-29');
@@ -640,9 +672,13 @@ const report = usageReport(usage, '2026-10-29');
 check(report.totals.open === 3 && report.active.day === 1 && report.active.week === 2, 'opens count every time and people count once a day');
 const bioView = parseUsage({ id: install, name: 'bio_view', nameOnPage: 'Maya Chen', slug: 'secret-slug' });
 check(bioView?.name === 'bio_view' && !JSON.stringify(bioView).includes('Maya') && !JSON.stringify(bioView).includes('secret'), 'a bio view should be a count with no name or slug');
-const fromBio = applyUsage(usage, { id: install, name: 'bio_signup', sport: null, levels: [] }, '2026-10-29');
+const fromBio = applyUsage(usage, { id: install, name: 'bio_signup', sport: null, levels: [], gender: null, side: null }, '2026-10-29');
 check(fromBio.totals.bio_signup === 1 && fromBio.totals.bio_view === 0, 'a signup from a bio should count once');
 check(report.totals.profile === 1 && report.sports.soccer === 1 && report.levels['NCAA D1'] === 1, 'a profile should count once, with sport and level totals');
+const laxCount = parseUsage({ id: other, name: 'profile', sport: 'lacrosse', side: 'men', gender: 'male', levels: ['NCAA D1'] });
+const laxUsage = laxCount ? applyUsage(emptyUsage(), laxCount, '2026-10-29') : emptyUsage();
+check(laxUsage.sports['lacrosse:men'] === 1 && laxUsage.genders.male === 1, 'a lacrosse profile should count the side and the gender');
+check(!JSON.stringify(laxUsage).includes('Maya'), 'a lacrosse count should not keep a name');
 const notify = parseUsage({ id: install, name: 'notify', sport: 'lacrosse', email: 'parent@example.com' });
 check(notify?.name === 'notify' && notify.sport === 'lacrosse' && !JSON.stringify(notify).includes('parent@'), 'a notify tap should keep the sport and drop the email');
 const nudged = notify ? applyUsage(emptyUsage(), notify, '2026-11-29') : emptyUsage();
