@@ -200,6 +200,7 @@ function bioArticle(record: BioRecord, photoSrc: string | null, extra: string, s
       ${stat('SAT', snap.sat || '')}
       ${stat('ACT', snap.act || '')}
       ${stat('Home', home)}
+      ${stat('Levels', snap.levels || '')}
     </section>
     ${badges ? `<div class="badges">${badges}</div>` : ''}
     ${contact}

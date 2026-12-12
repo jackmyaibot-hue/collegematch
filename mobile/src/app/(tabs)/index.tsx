@@ -27,7 +27,10 @@ export default function DiscoverScreen() {
   const filtered = useMemo(() => {
     if (!profile) return [];
     return programs.filter(
-      (program) => programMatchesAthlete(program, profile) && passesFilters(profile, program, filters),
+      (program) =>
+        programMatchesAthlete(program, profile) &&
+        wantsLevel(profile, program) &&
+        passesFilters(profile, program, filters),
     );
   }, [profile, programs, filters]);
 

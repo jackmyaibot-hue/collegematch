@@ -19,14 +19,14 @@ import { regionForState, stateName } from '../data/regions';
 import { comingSoonSports, GENDER_OPTIONS, offeredSports, positionSlash, sportSetup } from '../data/sports';
 import { rememberBioSource } from '../data/source';
 import { trackProfileCompleted } from '../data/usage';
-import { POSITION_LABEL, REGIONS, type AthleteGender, type LeagueId, type Position, type ProgramSide, type Region, type Sport } from '../data/types';
+import { LEVEL_LABEL, LEVEL_PREFS, POSITION_LABEL, REGIONS, type AthleteGender, type LeagueId, type LevelPref, type Position, type ProgramSide, type Region, type Sport } from '../data/types';
 import type { BioPhoto } from '../data/photo';
 import { openPrivacyPolicy } from '../lib/links';
 import { expoGoToolsClearance } from '../lib/expoGo';
 import { useAppState } from '../state/AppState';
 import { colors, radius } from '../theme';
 
-const FLOW = ['you', 'sport', 'position', 'year', 'place', 'club', 'gpa', 'photo'] as const;
+const FLOW = ['you', 'sport', 'position', 'year', 'levels', 'place', 'club', 'gpa', 'photo'] as const;
 type FlowStep = (typeof FLOW)[number];
 type Step = 'welcome' | FlowStep | 'board' | 'comingSoon';
 
@@ -50,6 +50,8 @@ export default function OnboardingScreen() {
   const [positions, setPositions] = useState<Position[]>([]);
   const [primary, setPrimary] = useState<Position | null>(null);
   const [gradYear, setGradYear] = useState<number | null>(null);
+  const [openToAllLevels, setOpenToAllLevels] = useState(false);
+  const [levelPicks, setLevelPicks] = useState<LevelPref[]>([]);
   const [homeState, setHomeState] = useState('');
   const [regions, setRegions] = useState<Region[]>([]);
   const [gpaText, setGpaText] = useState('');
@@ -182,6 +184,14 @@ export default function OnboardingScreen() {
         setError(birthdayError);
         return;
       }
+      go('levels');
+      return;
+    }
+    if (step === 'levels') {
+      if (!openToAllLevels && levelPicks.length === 0) {
+        setError('Pick at least one level, or Open to all.');
+        return;
+      }
       go('place');
       return;
     }
@@ -263,6 +273,8 @@ export default function OnboardingScreen() {
         gradYear,
         homeState,
         regions,
+        openToAllLevels,
+        levels: openToAllLevels ? [] : levelPicks,
         gpa: gpa === 'bad' ? null : gpa,
         clubTeam: club,
         leagues,
@@ -275,7 +287,12 @@ export default function OnboardingScreen() {
       });
       if (photo) await saveLocalPhoto(profile.id, photo);
       await saveProfile(profile);
-      trackProfileCompleted(profile.sport, ['open'], profile.gender, profile.sportSide);
+      trackProfileCompleted(
+        profile.sport,
+        profile.openToAllLevels ? ['open'] : profile.levels,
+        profile.gender,
+        profile.sportSide,
+      );
       router.replace('/(tabs)');
     } finally {
       setSaving(false);
@@ -366,7 +383,9 @@ export default function OnboardingScreen() {
         </View>
         <AppText variant="body">
           {name.trim()} · class of {gradYear}
-          {place ? ` · ${place}` : ''} · {positionSlash(positions, primary)}. Your best fits are at the front of the deck.
+          {place ? ` · ${place}` : ''} · {positionSlash(positions, primary)} ·{' '}
+          {openToAllLevels ? 'open to every level' : levelPicks.map((level) => LEVEL_LABEL[level]).join(', ')}. Your best
+          fits are at the front of the deck.
         </AppText>
         <View style={styles.review}>
           <AppText variant="headline">{sportSetup(sport, sportSide).choiceLabel}</AppText>
@@ -550,6 +569,40 @@ export default function OnboardingScreen() {
             {GRAD_YEARS.map((year) => (
               <Chip key={year} label={String(year)} selected={gradYear === year} onPress={() => { setGradYear(year); setError(''); }} />
             ))}
+          </View>
+        </>
+      ) : null}
+
+      {step === 'levels' ? (
+        <>
+          <AppText variant="title">Where do you see yourself playing?</AppText>
+          <AppText variant="body" style={styles.blurb}>
+            Pick every level you'd say yes to. Choosing a few is the smart move.
+          </AppText>
+          <View style={styles.chips}>
+            {LEVEL_PREFS.map((level) => (
+              <Chip
+                key={level}
+                label={LEVEL_LABEL[level]}
+                selected={!openToAllLevels && levelPicks.includes(level)}
+                onPress={() => {
+                  setOpenToAllLevels(false);
+                  setLevelPicks((current) =>
+                    current.includes(level) ? current.filter((item) => item !== level) : [...current, level],
+                  );
+                  setError('');
+                }}
+              />
+            ))}
+            <Chip
+              label="Open to all"
+              selected={openToAllLevels}
+              onPress={() => {
+                setOpenToAllLevels((current) => !current);
+                setLevelPicks([]);
+                setError('');
+              }}
+            />
           </View>
         </>
       ) : null}

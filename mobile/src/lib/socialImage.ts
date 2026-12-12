@@ -345,7 +345,12 @@ function packLines(ctx: CanvasRenderingContext2D, text: string, width: number, s
 }
 
 function measureIdentity(card: SocialCard, story: boolean): number {
-  const lines = (card.position ? 2 : 0) + (card.club ? 1 : 0) + (card.highSchool ? 1 : 0) + (card.leagues.length ? 1 : 0);
+  const lines =
+    (card.position ? 2 : 0) +
+    (card.club ? 1 : 0) +
+    (card.highSchool ? 1 : 0) +
+    (card.leagues.length ? 1 : 0) +
+    (card.levelBadges.length ? 1 : 0);
   if (lines === 0) return 0;
   return lines * (story ? 36 : 30) + 8;
 }
@@ -358,7 +363,7 @@ function drawIdentity(
   width: number,
   story: boolean,
 ): number {
-  if (!card.position && !card.club && !card.highSchool && card.leagues.length === 0) return y;
+  if (!card.position && !card.club && !card.highSchool && card.leagues.length === 0 && card.levelBadges.length === 0) return y;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   let pen = y + (story ? 28 : 24);
@@ -390,6 +395,10 @@ function drawIdentity(
   if (card.leagues.length) {
     drawPills(ctx, card.leagues, x, pen - (story ? 22 : 18), width, story ? 36 : 30, true);
     pen += story ? 44 : 38;
+  }
+  if (card.levelBadges.length) {
+    drawPills(ctx, card.levelBadges, x, pen - (story ? 18 : 14), width, story ? 34 : 28, false);
+    pen += story ? 42 : 36;
   }
   return pen;
 }

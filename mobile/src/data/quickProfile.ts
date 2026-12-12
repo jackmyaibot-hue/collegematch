@@ -4,6 +4,7 @@ import type {
   AthleteGender,
   HonorsProfile,
   LeagueId,
+  LevelPref,
   PlayerProfile,
   Position,
   ProgramSide,
@@ -22,6 +23,8 @@ export type QuickSetup = {
   gradYear: number;
   homeState: string;
   regions: Region[];
+  openToAllLevels: boolean;
+  levels: LevelPref[];
   gpa: number | null;
   clubTeam: string;
   leagues?: LeagueId[];
@@ -52,9 +55,9 @@ function emptyHonors(): HonorsProfile {
 
 /**
  * A profile from the short setup. Name, birthday, gender, sport, positions,
- * grad year, home, and club are collected. GPA can be skipped. League, jersey,
- * dominant side, and majors stay empty until the full editor, which asks for them.
- * Open to every division so the deck isn't empty. Budget stays "not sure."
+ * grad year, the levels she wants, home, and club are collected. GPA can be skipped.
+ * League, jersey, dominant side, and majors stay empty until the full editor.
+ * Open to all, or at least one level, is required. Budget stays "not sure."
  */
 export function buildQuickProfile(setup: QuickSetup): PlayerProfile {
   const homeRegion = regionForState(setup.homeState);
@@ -94,8 +97,8 @@ export function buildQuickProfile(setup: QuickSetup): PlayerProfile {
     act: null,
     homeState: setup.homeState,
     preferredRegions,
-    openToAllLevels: true,
-    levels: [],
+    openToAllLevels: setup.openToAllLevels,
+    levels: setup.openToAllLevels ? [] : [...setup.levels],
     campusLife: [],
     schoolSizePreference: 'any',
     intendedMajors: [],

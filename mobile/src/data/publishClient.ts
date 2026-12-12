@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import { formatGpa } from './format';
 import { regionForState } from './regions';
 import { honorBadges } from './socialCard';
-import { highSchoolName } from './sports';
+import { highSchoolName, levelSummary } from './sports';
 import type { BioPhoto } from './photo';
 import type { PlayerProfile, Program, RecruitingState } from './types';
 
@@ -151,6 +151,7 @@ function payload(profile: PlayerProfile, recruiting: RecruitingState, programs: 
     homeState: profile.homeState,
     region: regionForState(profile.homeState) ?? '',
     highSchool: highSchoolName(profile.leagues, profile.otherLeague ?? ''),
+    levels: levelSummary(profile),
     majors: profile.intendedMajors,
     honors: honorLine(profile),
     honorBadges: honorBadges(profile.honors),

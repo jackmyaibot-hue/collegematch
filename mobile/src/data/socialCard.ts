@@ -4,12 +4,13 @@ import {
   dominantSideDisplay,
   highSchoolName,
   leagueById,
+  resolveOpenToAll,
   positionSlash,
   showsForty,
   sideStatLabel,
   sportChoiceLabel,
 } from './sports';
-import type { HonorsProfile, LeagueId, PlayerProfile } from './types';
+import { LEVEL_LABEL, type HonorsProfile, type LeagueId, type PlayerProfile } from './types';
 
 /** The public site. Social images link here, not to a player's bio. */
 export const SOCIAL_SITE = 'https://collegematch.expo.app';
@@ -39,6 +40,8 @@ export type SocialCard = {
   league: { id: LeagueId; badge: string } | null;
   /** Every league badge, featured one first. Empty when she has none. */
   leagues: string[];
+  /** Specific levels she asked for. Empty when she is open to all. */
+  levelBadges: string[];
   stats: { label: string; value: string; icon: SocialStatIcon }[];
   honors: string[];
   majors: string;
@@ -228,6 +231,9 @@ export function socialCard(
     jerseyNumber: profile.stats.jerseyNumber,
     league: leagueId ? { id: leagueId, badge: leagueBadge(leagueId) } : null,
     leagues: orderedLeagues.map((id) => leagueBadge(id)),
+    levelBadges: resolveOpenToAll(profile.openToAllLevels, profile.levels.length)
+      ? []
+      : profile.levels.map((level) => LEVEL_LABEL[level]),
     stats,
     honors: honorBadges(profile.honors),
     majors: majors.join(' · '),

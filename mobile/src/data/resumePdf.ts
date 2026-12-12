@@ -1,6 +1,6 @@
 import { formatGpa } from './format';
 import { stateName } from './regions';
-import { dominantSideDisplay, leagueById, leagueNameList, positionSlash, sideStatLabel, SPORT_LABEL, yearsStatLabel } from './sports';
+import { dominantSideDisplay, leagueById, leagueNameList, levelSummary, positionSlash, sideStatLabel, SPORT_LABEL, yearsStatLabel } from './sports';
 import type { LeagueId, PlayerProfile } from './types';
 
 export type ResumeRow = { label: string; value: string };
@@ -63,6 +63,7 @@ export function resumeSections(profile: PlayerProfile): { subtitle: string; sect
       row('Class', String(profile.gradYear)),
       row('Positions', positionSlash(profile.positions, profile.primaryPosition)),
       row('Club', profile.clubTeam),
+      row('Levels', levelSummary(profile)),
       row('Height', profile.stats.height),
       row('GPA', profile.gpa == null ? '' : formatGpa(profile.gpa, profile.gpaWeighted)),
       row('Highlights', profile.highlightVideoUrl),

@@ -53,6 +53,8 @@ export type BioSnapshot = {
   homeState: string;
   region?: string;
   highSchool?: string;
+  /** "Open to all" or the level labels she picked. Older bios omit this. */
+  levels?: string;
   majors: string;
   honors: string;
   honorBadges?: string[];
@@ -204,6 +206,7 @@ function snapshotFrom(body: Record<string, unknown>): BioSnapshot {
     homeState: homeLabel,
     region: cleanText(body.region, 40),
     highSchool: cleanText(body.highSchool, 80),
+    levels: cleanText(body.levels, 180),
     majors: majors.join(', '),
     honors: cleanText(body.honors, 240),
     honorBadges: badges,

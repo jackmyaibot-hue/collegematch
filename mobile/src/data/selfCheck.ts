@@ -2,7 +2,7 @@ import { buildDeck } from './deck';
 import { buildIntroEmail, buildMailto, MAILTO_URL_LIMIT, mailtoUrl } from './email';
 import { buildResumePdf, resumeSections } from './resumePdf';
 import { emptyRecruiting, formatGpa } from './format';
-import { academicBand, passesFilters, readMatch, reasonLine } from './matches';
+import { academicBand, catalogOptions, passesFilters, readMatch, reasonLine } from './matches';
 import { needsFollowUp, normalizeSaved } from './outreach';
 import { profileCompleteness } from './completeness';
 import { buildQuickProfile } from './quickProfile';
@@ -11,7 +11,7 @@ import { instagramProfileUrl } from './poster';
 import { canonicalHeight, splitHeight } from './height';
 import { ageOn, draftFromProfile, profileFromDraft, togglePosition, validateDraft, type ProfileDraft } from './profileDraft';
 import { regionForState } from './regions';
-import { leagueNameList, migrateGender, programMatchesAthlete, sportSetup } from './sports';
+import { leagueNameList, migrateGender, programMatchesAthlete, resolveOpenToAll, sportSetup, wantsLevel } from './sports';
 import { REAL_PROGRAMS } from './providers/realCatalog';
 import { featuredLeague, leagueBadge, matchSchool, socialCard } from './socialCard';
 import { approveBio, bioStatus, previewBio, publicBio, publishBio, TOKEN_TTL_MS, unpublishBio } from '../server/bio';
@@ -653,6 +653,12 @@ check(laxPrograms.filter((program) => program.division === 'NCAA D2').length >= 
 check(laxPrograms.filter((program) => program.division === 'NCAA D3').length >= 250, 'lacrosse should include the Division III field');
 check(laxPrograms.some((program) => program.division === 'NAIA'), 'lacrosse should include NAIA');
 check(laxPrograms.every((program) => program.division !== 'NJCAA'), 'lacrosse should not include a JUCO tier');
+check(
+  !laxPrograms.some((program) => wantsLevel({ openToAllLevels: false, levels: ['NJCAA D1'] }, program)) &&
+    laxPrograms.some((program) => wantsLevel({ openToAllLevels: false, levels: ['NCAA D1'] }, program)) &&
+    flagPrograms.some((program) => wantsLevel({ openToAllLevels: true, levels: [] }, program)),
+  'JUCO-only lacrosse matches nothing, D1 lacrosse still matches, and open to all keeps flag football',
+);
 check(laxPrograms.every((program) => (program.side === 'women' || program.side === 'men') && program.athleticsUrl), 'each lacrosse program needs an athletics page');
 const mensLacrosse = laxPrograms.filter((program) => program.side === 'men');
 check(mensLacrosse.length >= 300, `expected a men's lacrosse catalog, got ${mensLacrosse.length}`);
@@ -891,7 +897,12 @@ async function checkPublishing(): Promise<void> {
   check(quiet.stats.some((stat) => stat.label === 'SAT' && stat.value === '1200'), 'a test score should be on the card');
   check(quiet.honors.includes('Captain') && quiet.majors.includes('Biology') && quiet.quote.includes('hard season'), 'honors, majors, and the proud line should be on the card');
   check(quiet.position === 'Center back' && quiet.sport === "Women's Soccer", 'the card should name the sport and the position');
-  check(quiet.league?.badge === 'ECNL' && quiet.jerseyNumber === 4 && quiet.stamp == null, 'the social card should feature the saved league and jersey');
+  check(quiet.league?.badge === 'ECNL' && quiet.jerseyNumber === 4 && quiet.stamp == null && quiet.levelBadges.length === 0, 'the social card should feature the saved league and jersey');
+  const d1Card = socialCard({ ...strong, openToAllLevels: false, levels: ['NCAA D1', 'NJCAA D1'] }, { nameStyle: 'full', includeGpa: false });
+  check(
+    d1Card.levelBadges.join(',') === 'NCAA D1,NJCAA / JUCO D1' && !JSON.stringify(d1Card).includes('parent@') && !JSON.stringify(d1Card).includes('1234567890'),
+    'a chosen level should appear on the flyer without contact details',
+  );
   check(featuredLeague(['ga', 'ecnl']) === 'ecnl' && leagueBadge('other') === 'HIGH SCHOOL', 'the featured league should be the strongest saved one');
   check(socialCard({ ...strong, leagues: [] }, { nameStyle: 'first', includeGpa: false, leagueId: null }).league == null, 'a missing league should stay off the card until she picks one');
   const stamped = socialCard(strong, {
@@ -983,6 +994,8 @@ const quick = buildQuickProfile({
   gradYear: 2029,
   homeState: 'CA',
   regions: [],
+  openToAllLevels: false,
+  levels: ['NCAA D1', 'NJCAA D2'],
   gpa: null,
   clubTeam: 'Prime Stick',
   bio: '',
@@ -999,7 +1012,27 @@ check(
 );
 check(quick.gpa == null && quick.leagues.length === 0, 'skipped GPA and league should stay empty');
 check(ageOn('2010-04-12', '2028-06-01') === 18, 'age should count the birthday');
-check(quick.preferredRegions.includes('West') && quick.openToAllLevels, 'a home state should set the region and leave divisions open');
+check(quick.preferredRegions.includes('West'), 'a home state should set the region');
+check(
+  !quick.openToAllLevels && quick.levels.join(',') === 'NCAA D1,NJCAA D2',
+  'setup should keep the levels she picked, including a JUCO tier',
+);
+check(
+  wantsLevel(quick, { division: 'NCAA D1', jucoDivision: null }) &&
+    wantsLevel(quick, { division: 'NJCAA', jucoDivision: 'D2' }) &&
+    !wantsLevel(quick, { division: 'NCAA D2', jucoDivision: null }) &&
+    !wantsLevel(quick, { division: 'NAIA', jucoDivision: null }),
+  'the first swipe should only include the levels she picked',
+);
+check(
+  wantsLevel({ openToAllLevels: false, levels: [] }, { division: 'NAIA', jucoDivision: null }) &&
+    resolveOpenToAll(false, 0) &&
+    !resolveOpenToAll(false, 1),
+  'a short setup saved with no levels should stay open to all',
+);
+check(!validateDraft(draftFromProfile(quick)).levels, 'picked levels should satisfy the editor');
+const d1Options = catalogOptions(SAMPLE_PROGRAMS, { ...strong, openToAllLevels: false, levels: ['NCAA D1'] });
+check(d1Options.divisions.length === 1 && d1Options.divisions[0] === 'NCAA D1', 'a D1-only player should only see D1 in the Discover filter');
 const board = profileCompleteness(quick, false);
 check(board.items.find((item) => item.id === 'sport')?.done === true, 'sport should count as done');
 check(board.items.find((item) => item.id === 'gpa')?.done === false, 'a skipped GPA should stay open on the profile');

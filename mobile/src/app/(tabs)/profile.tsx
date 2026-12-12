@@ -34,10 +34,11 @@ import {
   programMatchesAthlete,
   showsForty,
   sideStatLabel,
+  levelSummary,
   sportChoiceLabel,
   yearsStatLabel,
 } from '../../data/sports';
-import { CAMPUS_LIFE_LABEL, LEVEL_LABEL, SPORTS, type HonorsProfile, type Sport } from '../../data/types';
+import { CAMPUS_LIFE_LABEL, SPORTS, type HonorsProfile, type Sport } from '../../data/types';
 import { stateName } from '../../data/regions';
 import { useAppState } from '../../state/AppState';
 import { colors, radius } from '../../theme';
@@ -304,7 +305,7 @@ export default function ProfileScreen() {
               rows={[
                 {
                   label: 'Level',
-                  value: profile.openToAllLevels ? 'Open to all' : profile.levels.map((level) => LEVEL_LABEL[level]).join(', '),
+                  value: levelSummary(profile),
                 },
                 { label: 'Regions', value: profile.preferredRegions.join(', ') },
                 {

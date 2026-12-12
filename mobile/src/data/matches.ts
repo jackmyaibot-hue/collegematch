@@ -189,8 +189,13 @@ export type CatalogOptions = {
   academicReady: boolean;
 };
 
+/**
+ * Filter choices are limited to programs at her profile levels. An empty Discover
+ * filter does not override those levels. Tapping a chip only narrows further.
+ * Open to all leaves the full catalog available.
+ */
 export function catalogOptions(programs: Program[], profile: PlayerProfile): CatalogOptions {
-  const mine = programs.filter((program) => programMatchesAthlete(program, profile));
+  const mine = programs.filter((program) => programMatchesAthlete(program, profile) && wantsLevel(profile, program));
   return {
     divisions: DIVISIONS.filter((division) => mine.some((program) => program.division === division)),
     regions: REGIONS.filter((region) => mine.some((program) => program.region === region)),

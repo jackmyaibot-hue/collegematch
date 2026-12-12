@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { canonicalHeight } from '../height';
 import { emptyRecruiting, isIsoDate } from '../format';
 import { normalizeSaved } from '../outreach';
-import { migrateGender } from '../sports';
+import { migrateGender, resolveOpenToAll } from '../sports';
 import {
   CAMPUS_LIFE,
   LEAGUE_IDS,
@@ -178,6 +178,7 @@ function normalizeProfile(raw: PlayerProfile & { league?: string; intendedMajor?
   const positions = readPositions(raw.positions, sport);
   const storedPrimary = String(raw.primaryPosition) === 'FB' ? 'OB' : raw.primaryPosition;
   const primary = positions.includes(storedPrimary) ? storedPrimary : positions[0];
+  const levels = readLevels(raw.levels);
   return {
     ...raw,
     sport,
@@ -204,8 +205,8 @@ function normalizeProfile(raw: PlayerProfile & { league?: string; intendedMajor?
     funFact: typeof raw.funFact === 'string' ? raw.funFact : '',
     ncaaId: typeof raw.ncaaId === 'string' ? raw.ncaaId.trim().replace(/\s+/g, '') : '',
     parentPhone: typeof raw.parentPhone === 'string' ? raw.parentPhone : '',
-    openToAllLevels: raw.openToAllLevels !== false,
-    levels: readLevels(raw.levels),
+    levels,
+    openToAllLevels: resolveOpenToAll(raw.openToAllLevels, levels.length),
     campusLife: readCampusLife(raw.campusLife),
   };
 }

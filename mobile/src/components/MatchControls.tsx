@@ -88,6 +88,11 @@ export function MatchControls({
       {open ? (
         <View style={styles.panel}>
           <AppText variant="label">Division</AppText>
+          {!profile.openToAllLevels && profile.levels.length > 0 ? (
+            <AppText variant="caption">
+              These are the levels on your profile. Tap one to narrow further. Change the list under Where you want to play.
+            </AppText>
+          ) : null}
           <View style={styles.chips}>
             {options.divisions.map((division) => (
               <Chip
