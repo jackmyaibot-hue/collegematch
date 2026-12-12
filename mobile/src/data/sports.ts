@@ -251,6 +251,14 @@ export function leagueShortList(leagues: LeagueId[], otherLeague = ''): string {
   return names.join(', ');
 }
 
+const HIGH_SCHOOL_LEAGUES = new Set<LeagueId>(['other', 'ff-hs', 'lax-hs', 'mlax-hs']);
+
+/** The high school line when they play a high-school league. A typed league name wins. */
+export function highSchoolName(leagues: LeagueId[] | null | undefined, otherLeague = ''): string {
+  if (!leagues?.some((id) => HIGH_SCHOOL_LEAGUES.has(id))) return '';
+  return otherLeague.trim() || 'High school';
+}
+
 /** Full league names for review and profile, such as "Elite Clubs National League (ECNL)". */
 export function leagueNameList(leagues: LeagueId[], otherLeague = ''): string {
   if (!leagues || leagues.length === 0) return '';
@@ -383,6 +391,22 @@ export function programLevel(program: Pick<Program, 'division' | 'jucoDivision'>
     return 'NJCAA D1';
   }
   return program.division;
+}
+
+/**
+ * A short setup that saved no levels (openToAllLevels false, empty list) is treated as
+ * open to all. A real pick, with at least one level and openToAllLevels false, is kept.
+ * A missing flag on an older profile stays open to all.
+ */
+export function resolveOpenToAll(stored: unknown, levelCount: number): boolean {
+  if (levelCount === 0) return true;
+  return stored !== false;
+}
+
+/** What the profile, CV, and public bio should print for the level choice. */
+export function levelSummary(profile: Pick<PlayerProfile, 'openToAllLevels' | 'levels'>): string {
+  if (resolveOpenToAll(profile.openToAllLevels, profile.levels.length)) return 'Open to all';
+  return profile.levels.map((level) => LEVEL_LABEL[level]).join(', ');
 }
 
 /**

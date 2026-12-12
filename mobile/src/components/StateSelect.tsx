@@ -3,7 +3,7 @@ import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { STATES, stateName } from '../data/regions';
 import { colors, radius } from '../theme';
-import { AppText } from './ui';
+import { AppText, FieldLabel } from './ui';
 
 export function StateSelect({
   label,
@@ -12,6 +12,7 @@ export function StateSelect({
   error,
   hint,
   field,
+  tag,
 }: {
   label: string;
   value: string;
@@ -19,6 +20,7 @@ export function StateSelect({
   error?: string;
   hint?: string;
   field?: string;
+  tag?: string;
 }) {
   const [open, setOpen] = useState(false);
   const insets = useSafeAreaInsets();
@@ -26,10 +28,10 @@ export function StateSelect({
 
   return (
     <View style={styles.field} nativeID={field ? `field-${field}` : undefined} collapsable={false}>
-      <AppText variant="label">{label}</AppText>
+      <FieldLabel label={label} tag={tag} />
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={selected ? `${label}, ${selected}` : label}
+        accessibilityLabel={selected ? `${label}, ${selected}${tag ? `, ${tag}` : ''}` : tag ? `${label}, ${tag}` : label}
         onPress={() => setOpen(true)}
         style={[styles.trigger, error ? styles.triggerError : null]}
       >
@@ -104,6 +106,9 @@ const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(12, 28, 22, 0.45)', justifyContent: 'flex-end' },
   sheet: {
     maxHeight: '80%',
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
     backgroundColor: colors.bg,
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,

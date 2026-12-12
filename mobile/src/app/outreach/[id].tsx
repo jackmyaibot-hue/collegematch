@@ -7,7 +7,8 @@ import { DownloadCvButton } from '../../components/DownloadCvButton';
 import { AppText, Button, SampleBanner } from '../../components/ui';
 import { buildIntroEmail, buildMailto, MAILTO_URL_LIMIT } from '../../data/email';
 import { trackUsage } from '../../data/usage';
-import { addDays, isoToday } from '../../data/format';
+import { isoToday } from '../../data/format';
+import { STATUS_LABEL } from '../../data/types';
 import { copyText, openExternal } from '../../lib/links';
 import { useAppState } from '../../state/AppState';
 import { colors, radius } from '../../theme';
@@ -93,25 +94,25 @@ export default function OutreachScreen() {
     opened: boolean,
     includedBody: boolean,
   ) {
-    if (saved?.status === 'replied') {
-      await setOutreach(program!.id, { coachId: coach!.id, subject: email.subject, body: email.body });
-    } else {
-      await setOutreach(program!.id, {
-        status: 'emailed',
-        coachId: coach!.id,
-        subject: email.subject,
-        body: email.body,
-        followUpDate: saved?.followUpDate ?? addDays(isoToday(), 7),
-      });
-    }
+    const kept = saved && (saved.status === 'replied' || saved.status === 'visit' || saved.status === 'offer');
+    await setOutreach(program!.id, {
+      status: kept ? saved.status : 'emailed',
+      contactedOn: kept ? saved.contactedOn ?? isoToday() : isoToday(),
+      coachId: coach!.id,
+      subject: email.subject,
+      body: email.body,
+    });
     setUsingGenerated(false);
     const lengthNote = includedBody
       ? ''
       : ' The message was too long for the mail link, so only the address was filled in. Use Copy message, then paste it.';
+    const statusNote = kept
+      ? ` Your status stays ${STATUS_LABEL[saved.status]}.`
+      : ' The school is marked Emailed, dated today. If there’s no reply in 10 days, it shows up under Follow up.';
     setNote(
       opened
-        ? `Opened your mail app with this draft.${lengthNote} The school is marked emailed, with a follow-up in 7 days unless you already set one. If you closed the draft without sending, change the status on the school page.`
-        : `This browser did not open a mail app.${lengthNote} Use Copy email and Copy message, then paste them into Gmail or Mail.`,
+        ? `Opened your mail app with this draft.${lengthNote}${statusNote} If you closed the draft without sending, change the status on the school page.`
+        : `This browser did not open a mail app.${lengthNote}${statusNote} Use Copy email and Copy message, then paste them into Gmail or Mail.`,
     );
   }
 

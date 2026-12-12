@@ -1,10 +1,14 @@
+import { isIsoDate } from './format';
 import { formatHeight, splitHeight } from './height';
 import { formatUsPhone, normalizeUsPhone } from './phone';
 import { BIRTHDATE_MAX, BIRTHDATE_MIN } from './sports';
 import type {
   AthleteGender,
+  CampusLife,
   DominantSide,
+  HonorsProfile,
   LeagueId,
+  LevelPref,
   PlayerProfile,
   Position,
   ProgramSide,
@@ -12,8 +16,23 @@ import type {
   SchoolSizePreference,
   Sport,
 } from './types';
-import { isIsoDate } from './format';
-import type { CampusLife, HonorsProfile, LevelPref } from './types';
+
+/**
+ * First pick becomes primary. Tapping a selected spot removes it.
+ * If that spot was primary, the next one takes over.
+ */
+export function togglePosition(
+  draft: { positions: Position[]; primaryPosition: Position | null },
+  position: Position,
+): { positions: Position[]; primaryPosition: Position | null } {
+  const has = draft.positions.includes(position);
+  const positions = has ? draft.positions.filter((item) => item !== position) : [...draft.positions, position];
+  let primary = draft.primaryPosition;
+  if (!has && positions.length === 1) primary = position;
+  if (has && primary === position) primary = positions[0] ?? null;
+  if (primary && !positions.includes(primary)) primary = positions[0] ?? null;
+  return { positions, primaryPosition: primary };
+}
 
 export const FIELD_ORDER: (keyof ProfileDraft)[] = [
   'sport',
@@ -240,7 +259,7 @@ export function draftFromProfile(profile: PlayerProfile): ProfileDraft {
     highSchoolCoachEmail: profile.stats.highSchoolCoach?.email ?? '',
     highSchoolCoachPhone: profile.stats.highSchoolCoach?.phone ?? '',
     highlightVideoUrl: profile.highlightVideoUrl,
-    gpa: String(profile.gpa),
+    gpa: profile.gpa == null ? '' : String(profile.gpa),
     gpaWeighted: profile.gpaWeighted === true,
     sat: profile.sat == null ? '' : String(profile.sat),
     act: profile.act == null ? '' : String(profile.act),
@@ -334,13 +353,39 @@ function applyContactErrors(
   }
 }
 
+/** Age on an exact calendar day. Null when either date is not a real day. */
+export function ageOn(birthdate: string, on: string): number | null {
+  if (!isIsoDate(birthdate) || !isIsoDate(on)) return null;
+  const [birthYear, birthMonth, birthDay] = birthdate.split('-').map(Number);
+  const [onYear, onMonth, onDay] = on.split('-').map(Number);
+  let age = onYear - birthYear;
+  if (onMonth < birthMonth || (onMonth === birthMonth && onDay < birthDay)) age -= 1;
+  return age;
+}
+
+/**
+ * The editor's high-school window, then a class-year check.
+ * On June 1 of the grad year, a high school athlete is usually 15 to 20.
+ */
+export function birthdayClassError(birthdate: string, gradYear: number | null): string | null {
+  if (!birthdate.trim() || !isIsoDate(birthdate)) return 'Add your birthday.';
+  if (birthdate < BIRTHDATE_MIN || birthdate > BIRTHDATE_MAX) {
+    return 'Use a birthday that fits a high school athlete.';
+  }
+  if (gradYear == null) return null;
+  const age = ageOn(birthdate, `${gradYear}-06-01`);
+  if (age == null || age < 15 || age > 20) {
+    return `That birthday doesn't line up with the class of ${gradYear}. Most athletes in that class are 15 to 20.`;
+  }
+  return null;
+}
+
 export function validateDraft(draft: ProfileDraft): FieldErrors {
   const errors: FieldErrors = {};
-  if (draft.name.trim().length < 2) errors.name = 'Add your name.';
-  if (!draft.birthdate || !isIsoDate(draft.birthdate)) errors.birthdate = 'Add your birthday.';
-  else if (draft.birthdate < BIRTHDATE_MIN || draft.birthdate > BIRTHDATE_MAX) {
-    errors.birthdate = 'Use a birthday that fits a high school athlete.';
-  }
+  const name = draft.name.trim();
+  if (name.length < 2) errors.name = 'Add your name.';
+  const birthdayError = birthdayClassError(draft.birthdate, draft.gradYear);
+  if (birthdayError) errors.birthdate = birthdayError;
   if (!draft.gender) errors.gender = 'Pick Female or Male.';
   if (!draft.sport) errors.sport = 'Pick your sport.';
   if (!draft.gradYear) errors.gradYear = 'Pick your grad year.';
@@ -352,7 +397,6 @@ export function validateDraft(draft: ProfileDraft): FieldErrors {
     errors.primaryPosition = 'Mark one position as primary.';
   }
   if (draft.clubTeam.trim().length < 2) errors.clubTeam = 'Add your club team.';
-  if (draft.leagues.length === 0) errors.leagues = 'Pick at least one league.';
   if (draft.sport === 'lacrosse' && draft.sportSide !== 'women' && draft.sportSide !== 'men') {
     errors.sportSide = "Pick Women's or Men's.";
   }
@@ -449,9 +493,7 @@ export function validateDraft(draft: ProfileDraft): FieldErrors {
     if (draft[key].trim().length > 240) errors[key] = `Keep ${label} to a sentence or two.`;
   }
   if (!draft.budgetId) errors.budgetId = 'Pick a budget range.';
-  if (!draft.parentEmail.trim()) {
-    errors.parentEmail = 'Add a parent email. We send the approval link there when you publish a bio.';
-  } else if (!validEmail(draft.parentEmail)) {
+  if (draft.parentEmail.trim() && !validEmail(draft.parentEmail)) {
     errors.parentEmail = 'That email does not look right.';
   }
   if (draft.parentPhone.trim() && !normalizeUsPhone(draft.parentPhone)) {

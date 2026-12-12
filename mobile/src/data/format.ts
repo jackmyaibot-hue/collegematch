@@ -1,4 +1,4 @@
-import type { OutreachStatus, SavedProgram, SchoolSize } from './types';
+import type { SavedProgram, SchoolSize } from './types';
 
 export function joinLabels(items: string[]): string {
   if (items.length === 0) return '';
@@ -19,8 +19,15 @@ export function formatPercent(rate: number): string {
   return `${Math.round(rate * 100)}%`;
 }
 
-/** "4.3" or "4.3 weighted". Trailing zeros after the decimal are dropped. */
-export function formatGpa(gpa: number, weighted = false): string {
+/** First name for headers. "You" when the short setup hasn't collected a name yet. */
+export function playerFirstName(name: string): string {
+  const first = name.trim().split(/\s+/)[0];
+  return first || 'You';
+}
+
+/** "4.3" or "4.3 weighted". Trailing zeros after the decimal are dropped. Blank when GPA was skipped. */
+export function formatGpa(gpa: number | null | undefined, weighted = false): string {
+  if (gpa == null || Number.isNaN(gpa)) return '';
   const rounded = Math.round(gpa * 100) / 100;
   const [whole, frac = ''] = rounded.toFixed(2).split('.');
   const trimmed = frac.replace(/0+$/, '');
@@ -72,21 +79,6 @@ export function formatLongDate(iso: string): string {
     day: 'numeric',
     year: 'numeric',
   });
-}
-
-/**
- * Emailed schools with a reminder on or before today surface as follow-up due
- * without erasing a later "replied" status.
- */
-export function effectiveStatus(saved: SavedProgram, today = isoToday()): OutreachStatus {
-  if (
-    (saved.status === 'emailed' || saved.status === 'follow_up_due') &&
-    saved.followUpDate &&
-    saved.followUpDate <= today
-  ) {
-    return 'follow_up_due';
-  }
-  return saved.status;
 }
 
 export function emptyRecruiting(): {

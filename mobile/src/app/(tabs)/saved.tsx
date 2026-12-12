@@ -2,9 +2,9 @@ import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ComingSoon } from '../../components/ComingSoon';
-import { AppText, SampleBanner, StatusPill } from '../../components/ui';
+import { AppText, Pill, SampleBanner, StatusPill } from '../../components/ui';
 import { scoreProgram } from '../../data/fitScore';
-import { effectiveStatus } from '../../data/format';
+import { needsFollowUp } from '../../data/outreach';
 import { programMatchesAthlete } from '../../data/sports';
 import { useAppState } from '../../state/AppState';
 import { colors, divisionTone, fitTone, radius } from '../../theme';
@@ -52,7 +52,7 @@ export default function SavedScreen() {
           {saved.map(({ item, program, fit }) => {
             const division = divisionTone(program.division);
             const tone = fitTone(fit.total);
-            const status = effectiveStatus(item);
+            const status = item.status;
             return (
               <Pressable
                 key={program.id}
@@ -79,6 +79,7 @@ export default function SavedScreen() {
                       </AppText>
                     </View>
                     <StatusPill status={status} />
+                    {needsFollowUp(item) ? <Pill label="Follow up" bg="#FDE8C8" fg={colors.sponsoredInk} /> : null}
                   </View>
                 </View>
               </Pressable>

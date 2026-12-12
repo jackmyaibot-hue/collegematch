@@ -156,11 +156,30 @@ export function Chip({
   );
 }
 
+/** A small tag beside a field label. Screen readers hear the same words. */
+export function FieldLabel({ label, tag, style }: { label: string; tag?: string; style?: ViewStyle }) {
+  return (
+    <View style={[styles.labelRow, style]}>
+      <AppText variant="label" style={styles.labelInRow}>
+        {label}
+      </AppText>
+      {tag ? (
+        <View accessibilityRole="text" accessibilityLabel={tag} style={styles.fieldTag}>
+          <AppText variant="caption" style={styles.fieldTagText}>
+            {tag}
+          </AppText>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 export function TextField({
   label,
   error,
   hint,
   field,
+  tag,
   ...input
 }: {
   label: string;
@@ -168,19 +187,23 @@ export function TextField({
   hint?: string;
   /** Scroll target and focus target when this value is invalid. */
   field?: string;
+  /** Shown beside the label, such as Optional or Required to publish. */
+  tag?: string;
 } & TextInputProps) {
   const inputRef = useRef<TextInput>(null);
   useEffect(() => {
     if (!field) return;
     return registerFieldFocus(field, () => inputRef.current?.focus());
   }, [field]);
+  const spoken = tag ? `${label}, ${tag}` : label;
   return (
     <View style={styles.field} nativeID={field ? `field-${field}` : undefined} collapsable={false}>
-      <AppText variant="label">{label}</AppText>
+      <FieldLabel label={label} tag={tag} />
       <TextInput
         ref={inputRef}
         placeholderTextColor={colors.muted}
         {...input}
+        accessibilityLabel={input.accessibilityLabel ?? spoken}
         style={[
           styles.input,
           input.multiline && styles.inputMulti,
@@ -283,6 +306,28 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     color: colors.muted,
     marginBottom: 8,
+  },
+  labelRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 8,
+  },
+  labelInRow: { marginBottom: 0, flexShrink: 1 },
+  fieldTag: {
+    borderRadius: radius.pill,
+    backgroundColor: colors.line,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    marginBottom: 0,
+  },
+  fieldTagText: {
+    color: colors.muted,
+    fontSize: 11,
+    lineHeight: 14,
+    letterSpacing: 0.2,
+    textTransform: 'none',
   },
   caption: {
     fontFamily: 'Outfit_500Medium',
