@@ -8,7 +8,7 @@ import { ComingSoon } from '../components/ComingSoon';
 import { DateField } from '../components/DateField';
 import { StateSelect } from '../components/StateSelect';
 import { WELCOME_SHOWCASE, welcomeImage } from '../components/welcomeImages';
-import { AppText, Button, Chip, ProgressBar, Screen, TextField } from '../components/ui';
+import { AppText, Button, Chip, FieldLabel, ProgressBar, Screen, TextField } from '../components/ui';
 import { PLAYMAKERS, PRIVACY_LINE } from '../copy';
 import { pickProfilePhoto } from '../data/pickPhoto';
 import { saveLocalPhoto } from '../data/publishClient';
@@ -426,6 +426,11 @@ export default function OnboardingScreen() {
         </View>
         <AppText variant="caption">{flowIndex + 1}/{FLOW.length}</AppText>
       </View>
+      {error ? (
+        <AppText variant="caption" color={colors.rose}>
+          {error}
+        </AppText>
+      ) : null}
 
       {step === 'you' ? (
         <>
@@ -615,7 +620,7 @@ export default function OnboardingScreen() {
           </AppText>
           <StateSelect label="Home state" value={homeState} onChange={chooseState} />
           {homeRegion ? <AppText variant="caption" style={styles.regionNote}>That puts you in the {homeRegion}.</AppText> : null}
-          <AppText variant="label" style={styles.regionLabel}>Regions</AppText>
+          <FieldLabel label="Regions" tag="Optional" />
           <View style={styles.chips}>
             {REGIONS.map((region) => (
               <Chip key={region} label={region} selected={regions.includes(region)} onPress={() => toggleRegion(region)} />
@@ -632,6 +637,7 @@ export default function OnboardingScreen() {
           </AppText>
           <TextField
             label="GPA"
+            tag="Optional"
             value={gpaText}
             onChangeText={(value) => {
               setGpaText(value);
@@ -660,7 +666,7 @@ export default function OnboardingScreen() {
             placeholder="Valley United"
             autoCapitalize="words"
           />
-          <AppText variant="label">League</AppText>
+          <FieldLabel label="League" tag="Optional" />
           <AppText variant="caption" style={styles.regionNote}>
             Optional here. You need one before a parent can approve a public bio.
           </AppText>
@@ -678,7 +684,7 @@ export default function OnboardingScreen() {
               />
             ))}
           </View>
-          <AppText variant="label">Height</AppText>
+          <FieldLabel label="Height" tag="Optional" />
           <AppText variant="caption" style={styles.regionNote}>
             Optional. Feet 4–7 and inches 0–11. Coaches look for this first.
           </AppText>
@@ -686,6 +692,7 @@ export default function OnboardingScreen() {
             <View style={styles.half}>
               <TextField
                 label="Feet"
+              tag="Required if you add height"
                 value={heightFeet}
                 onChangeText={setHeightFeet}
                 keyboardType="number-pad"
@@ -695,6 +702,7 @@ export default function OnboardingScreen() {
             <View style={styles.half}>
               <TextField
                 label="Inches"
+              tag="Required if you add height"
                 value={heightInches}
                 onChangeText={setHeightInches}
                 keyboardType="number-pad"
@@ -702,13 +710,14 @@ export default function OnboardingScreen() {
               />
             </View>
           </View>
-          <AppText variant="label">Club coach</AppText>
+          <FieldLabel label="Club coach" tag="Optional" />
           <AppText variant="caption" style={styles.regionNote}>
             Optional. A college coach sees this on your public bio after a parent approves. Your parent email stays off that page.
           </AppText>
-          <TextField label="Coach name" value={coachName} onChangeText={setCoachName} placeholder="Jordan Lee" autoCapitalize="words" />
+          <TextField label="Coach name" tag="Optional" value={coachName} onChangeText={setCoachName} placeholder="Jordan Lee" autoCapitalize="words" />
           <TextField
             label="Coach email"
+            tag="Optional"
             value={coachEmail}
             onChangeText={setCoachEmail}
             placeholder="coach@club.com"
@@ -724,6 +733,7 @@ export default function OnboardingScreen() {
           <AppText variant="body" style={styles.blurb}>
             Optional. A photo stays on this phone until you publish a bio. One line is plenty.
           </AppText>
+          <FieldLabel label="Photo" tag="Optional" />
           <View style={styles.photoRow}>
             {photo ? (
               <Image source={{ uri: `data:${photo.contentType};base64,${photo.data}` }} style={styles.photo} />
@@ -741,6 +751,7 @@ export default function OnboardingScreen() {
           ) : null}
           <TextField
             label="One line for a coach"
+            tag="Optional"
             value={bio}
             onChangeText={setBio}
             placeholder="I play with my left and I don't get rattled."
@@ -749,6 +760,7 @@ export default function OnboardingScreen() {
           />
           <TextField
             label="Highlight link"
+            tag="Optional"
             value={highlight}
             onChangeText={setHighlight}
             placeholder="https://"
@@ -758,20 +770,15 @@ export default function OnboardingScreen() {
           />
           <TextField
             label="Parent email"
+            tag="Required to publish"
             value={parentEmail}
             onChangeText={setParentEmail}
             placeholder="parent@email.com"
             autoCapitalize="none"
             keyboardType="email-address"
-            hint="Optional until you publish. A parent approves the public page. This address is never shown on it."
+            hint="A parent approves the public page. This address is never shown on it. You can finish setup without it."
           />
         </>
-      ) : null}
-
-      {error ? (
-        <AppText variant="caption" color={colors.rose}>
-          {error}
-        </AppText>
       ) : null}
     </Screen>
   );

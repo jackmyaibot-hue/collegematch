@@ -173,7 +173,11 @@ export default function ProfileScreen() {
           </AppText>
         ) : null}
         <View style={styles.header}>
-          <Pressable accessibilityRole="button" accessibilityLabel={photo ? 'Change photo' : 'Add a photo'} onPress={changePhoto}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={photo ? 'Change photo, optional' : 'Add a photo, optional'}
+            onPress={changePhoto}
+          >
             {photo ? (
               <Image source={{ uri: `data:${photo.contentType};base64,${photo.data}` }} style={styles.portrait} />
             ) : (
@@ -183,6 +187,9 @@ export default function ProfileScreen() {
                 </AppText>
                 <AppText variant="caption" color="#D5E6DC">
                   Add photo
+                </AppText>
+                <AppText variant="caption" color="#D5E6DC">
+                  Optional
                 </AppText>
               </View>
             )}

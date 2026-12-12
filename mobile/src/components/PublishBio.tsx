@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, View } from 'react-native';
-import { AppText, Button } from './ui';
+import { AppText, Button, FieldLabel } from './ui';
 import { loadLocalPhoto, loadBioStatus, publishProfile, saveLocalPhoto, unpublishProfile, type BioStatus } from '../data/publishClient';
 import { pickProfilePhoto } from '../data/pickPhoto';
 import type { BioPhoto } from '../data/photo';
@@ -142,10 +142,14 @@ export function PublishBio({
       </AppText>
       {compact ? (
         <AppText variant="caption">
-          {photo ? 'Your photo is on the card above. Tap it to change it.' : 'Add a photo on the card above. It stays on this phone until you publish.'}
+          {photo
+            ? 'Your photo is on the card above. Tap it to change it. Optional.'
+            : 'Add a photo on the card above. Optional. It stays on this phone until you publish.'}
         </AppText>
       ) : (
-        <Pressable accessibilityRole="button" onPress={choosePhoto} style={styles.photoButton}>
+        <>
+        <FieldLabel label="Photo" tag="Optional" />
+        <Pressable accessibilityRole="button" accessibilityLabel="Add a photo, optional" onPress={choosePhoto} style={styles.photoButton}>
           {photo ? (
             <Image source={{ uri: `data:${photo.contentType};base64,${photo.data}` }} style={styles.photo} />
           ) : (
@@ -155,6 +159,7 @@ export function PublishBio({
             </View>
           )}
         </Pressable>
+        </>
       )}
       {photo && !compact ? (
         <Button label="Remove photo" kind="ghost" onPress={() => clearPhoto().catch(() => undefined)} />

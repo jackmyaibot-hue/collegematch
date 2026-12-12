@@ -4,7 +4,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { isoToday } from '../data/format';
 import { BIRTHDATE_MAX, BIRTHDATE_MIN } from '../data/sports';
 import { colors, radius } from '../theme';
-import { AppText } from './ui';
+import { AppText, FieldLabel } from './ui';
 
 function parseIso(iso: string): Date {
   const [year, month, day] = iso.split('-').map(Number);
@@ -21,6 +21,7 @@ export function DateField({
   error,
   hint,
   field,
+  tag,
 }: {
   label: string;
   value: string;
@@ -28,6 +29,7 @@ export function DateField({
   error?: string;
   hint?: string;
   field?: string;
+  tag?: string;
 }) {
   const [open, setOpen] = useState(Platform.OS === 'ios' && value !== '');
   const shown = value ? parseIso(value) : parseIso('2010-06-15');
@@ -46,14 +48,14 @@ export function DateField({
 
   return (
     <View style={styles.field} nativeID={field ? `field-${field}` : undefined} collapsable={false}>
-      <AppText variant="label">{label}</AppText>
+      <FieldLabel label={label} tag={tag} />
       {Platform.OS === 'web' ? (
         createElement('input', {
           type: 'date',
           value,
           min: BIRTHDATE_MIN,
           max: BIRTHDATE_MAX,
-          'aria-label': label,
+          'aria-label': tag ? `${label}, ${tag}` : label,
           onChange: (event: { target: { value: string } }) => onChange(event.target.value),
           style: webDateStyle(Boolean(error)),
         })
@@ -62,7 +64,7 @@ export function DateField({
           {Platform.OS === 'android' || !open ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={value ? `${label}, ${value}` : label}
+              accessibilityLabel={value ? `${label}, ${value}${tag ? `, ${tag}` : ''}` : tag ? `${label}, ${tag}` : label}
               onPress={() => setOpen(true)}
               style={[styles.trigger, error ? styles.triggerError : null]}
             >

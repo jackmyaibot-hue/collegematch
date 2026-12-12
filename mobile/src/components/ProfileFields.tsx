@@ -31,7 +31,7 @@ import { colors, radius } from '../theme';
 import { DateField } from './DateField';
 import { FieldAnchor } from './formScroll';
 import { StateSelect } from './StateSelect';
-import { AppText, Chip, TextField } from './ui';
+import { AppText, Chip, FieldLabel, TextField } from './ui';
 
 function Wrap({ children }: { children: React.ReactNode }) {
   return <View style={styles.wrap}>{children}</View>;
@@ -313,7 +313,7 @@ export function SoccerFields({
         error={errors.clubTeam}
       />
       <FieldAnchor name="leagues" invalid={Boolean(errors.leagues)}>
-        <AppText variant="label">Leagues</AppText>
+        <FieldLabel label="Leagues" tag="Optional" />
         <AppText variant="caption" style={styles.help}>
           Optional. Select every league you play in. More than one is fine.
         </AppText>
@@ -344,6 +344,7 @@ export function SoccerFields({
         <TextField
           field="otherLeague"
           label="Other league or club"
+          tag="Required if you pick Other"
           value={draft.otherLeague}
           onChangeText={(otherLeague) => onChange({ otherLeague })}
           placeholder={draft.sport === 'lacrosse' ? 'City club' : 'City flag league'}
@@ -373,6 +374,7 @@ export function GameFields({
       <TextField
         field="highlightVideoUrl"
         label="Highlight video link"
+        tag="Optional"
         value={draft.highlightVideoUrl}
         onChangeText={(highlightVideoUrl) => onChange({ highlightVideoUrl })}
         autoCapitalize="none"
@@ -426,6 +428,7 @@ export function GameFields({
         <TextField
           field="fortyYard"
           label="40-yard dash"
+          tag="Optional"
           value={draft.fortyYard}
           onChangeText={(fortyYard) => onChange({ fortyYard })}
           keyboardType="decimal-pad"
@@ -439,6 +442,7 @@ export function GameFields({
           <TextField
             field="shuttle"
             label="Shuttle"
+            tag="Optional"
             value={draft.shuttle}
             onChangeText={(shuttle) => onChange({ shuttle })}
             keyboardType="decimal-pad"
@@ -449,6 +453,7 @@ export function GameFields({
           <TextField
             field="vertical"
             label="Vertical"
+            tag="Optional"
             value={draft.vertical}
             onChangeText={(vertical) => onChange({ vertical })}
             keyboardType="decimal-pad"
@@ -468,7 +473,7 @@ export function GameFields({
         error={errors.jerseyNumber}
         hint="The number coaches should look for on film or at a showcase."
       />
-      <AppText variant="label">Height</AppText>
+      <FieldLabel label="Height" tag="Optional" />
       <AppText variant="caption" style={styles.help}>
         Optional. Use the number pad. 5 and 6 becomes 5'6" on your CV.
       </AppText>
@@ -477,6 +482,7 @@ export function GameFields({
           <TextField
             field="heightFeet"
             label="Feet"
+            tag="Required if you add height"
             value={draft.heightFeet}
             onChangeText={(heightFeet) => onChange({ heightFeet: heightFeet.replace(/\D/g, '').slice(0, 1) })}
             keyboardType="number-pad"
@@ -490,6 +496,7 @@ export function GameFields({
           <TextField
             field="heightInches"
             label="Inches"
+            tag="Required if you add height"
             value={draft.heightInches}
             onChangeText={(heightInches) => onChange({ heightInches: heightInches.replace(/\D/g, '').slice(0, 2) })}
             keyboardType="number-pad"
@@ -526,10 +533,11 @@ export function CoachFields({
           You can add this later from Profile.
         </AppText>
       ) : null}
-      <AppText variant="label">Club coach</AppText>
+      <FieldLabel label="Club coach" tag="Optional" />
       <TextField
         field="clubCoachName"
         label="Name"
+        tag="Optional"
         value={draft.clubCoachName}
         onChangeText={(clubCoachName) => onChange({ clubCoachName })}
         autoCapitalize="words"
@@ -539,6 +547,7 @@ export function CoachFields({
       <TextField
         field="clubCoachEmail"
         label="Email"
+        tag="Optional"
         value={draft.clubCoachEmail}
         onChangeText={(clubCoachEmail) => onChange({ clubCoachEmail })}
         autoCapitalize="none"
@@ -550,18 +559,18 @@ export function CoachFields({
       <TextField
         field="clubCoachPhone"
         label="Phone"
+        tag="Optional"
         value={draft.clubCoachPhone}
         onChangeText={(clubCoachPhone) => onChange({ clubCoachPhone })}
         keyboardType="phone-pad"
         placeholder="Optional"
         error={errors.clubCoachPhone}
       />
-      <AppText variant="label" style={styles.section}>
-        High school coach
-      </AppText>
+      <FieldLabel label="High school coach" tag="Optional" style={styles.section} />
       <TextField
         field="highSchoolCoachName"
         label="Name"
+        tag="Optional"
         value={draft.highSchoolCoachName}
         onChangeText={(highSchoolCoachName) => onChange({ highSchoolCoachName })}
         autoCapitalize="words"
@@ -571,6 +580,7 @@ export function CoachFields({
       <TextField
         field="highSchoolCoachEmail"
         label="Email"
+        tag="Optional"
         value={draft.highSchoolCoachEmail}
         onChangeText={(highSchoolCoachEmail) => onChange({ highSchoolCoachEmail })}
         autoCapitalize="none"
@@ -582,6 +592,7 @@ export function CoachFields({
       <TextField
         field="highSchoolCoachPhone"
         label="Phone"
+        tag="Optional"
         value={draft.highSchoolCoachPhone}
         onChangeText={(highSchoolCoachPhone) => onChange({ highSchoolCoachPhone })}
         keyboardType="phone-pad"
@@ -663,6 +674,7 @@ export function AcademicFields({
       <TextField
         field="sat"
         label="SAT"
+        tag="Optional"
         value={draft.sat}
         onChangeText={(sat) => onChange({ sat })}
         keyboardType="number-pad"
@@ -672,6 +684,7 @@ export function AcademicFields({
       <TextField
         field="act"
         label="ACT"
+        tag="Optional"
         value={draft.act}
         onChangeText={(act) => onChange({ act })}
         keyboardType="number-pad"
@@ -681,6 +694,7 @@ export function AcademicFields({
       <TextField
         field="ncaaId"
         label="NCAA Eligibility Center ID"
+        tag="Optional"
         value={draft.ncaaId}
         onChangeText={(ncaaId) => onChange({ ncaaId })}
         keyboardType="number-pad"
@@ -709,10 +723,12 @@ export function AcademicFields({
       {errors.intendedMajors ? <Error text={errors.intendedMajors} /> : null}
       </FieldAnchor>
       <FieldAnchor name="customMajor" invalid={Boolean(errors.customMajor)}>
+      <FieldLabel label="Add your own major" tag="Optional" />
       <View style={styles.addRow}>
         <TextInput
           value={draft.customMajor}
           onChangeText={(customMajor) => onChange({ customMajor })}
+          accessibilityLabel="Add your own major, Optional"
           placeholder="Add your own major"
           placeholderTextColor={colors.muted}
           onSubmitEditing={addCustomMajor}
@@ -727,9 +743,7 @@ export function AcademicFields({
       {errors.customMajor ? <Error text={errors.customMajor} /> : null}
       </FieldAnchor>
 
-      <AppText variant="label" style={styles.section}>
-        Honors & leadership
-      </AppText>
+      <FieldLabel label="Honors and leadership" tag="Optional" style={styles.section} />
       <AppText variant="caption" style={styles.help}>
         Tap anything that fits. Add a detail only where it helps.
       </AppText>
@@ -757,6 +771,7 @@ export function AcademicFields({
         <TextField
           field="asbRole"
           label="Student government role"
+          tag="Optional"
           value={draft.asbRole}
           onChangeText={(asbRole) => onChange({ asbRole })}
           placeholder="President, treasurer, class rep"
@@ -766,6 +781,7 @@ export function AcademicFields({
       <TextField
         field="apCourses"
         label="AP courses"
+        tag="Optional"
         value={draft.apCourses}
         onChangeText={(apCourses) => onChange({ apCourses })}
         placeholder="4, or Calc and Biology"
@@ -775,6 +791,7 @@ export function AcademicFields({
       <TextField
         field="honorsCourses"
         label="Honors, IB, or dual enrollment"
+        tag="Optional"
         value={draft.honorsCourses}
         onChangeText={(honorsCourses) => onChange({ honorsCourses })}
         placeholder="IB History, dual-enrolled English"
@@ -784,6 +801,7 @@ export function AcademicFields({
       <TextField
         field="scholarAthlete"
         label="Scholar-athlete awards"
+        tag="Optional"
         value={draft.scholarAthlete}
         onChangeText={(scholarAthlete) => onChange({ scholarAthlete })}
         placeholder="All-league scholar, academic all-state"
@@ -793,6 +811,7 @@ export function AcademicFields({
       <TextField
         field="serviceHours"
         label="Community service hours"
+        tag="Optional"
         value={draft.serviceHours}
         onChangeText={(serviceHours) => onChange({ serviceHours })}
         keyboardType="number-pad"
@@ -803,6 +822,7 @@ export function AcademicFields({
       <TextField
         field="otherAchievement"
         label="Other achievement"
+        tag="Optional"
         value={draft.otherAchievement}
         onChangeText={(otherAchievement) => onChange({ otherAchievement })}
         placeholder="Started a club, published a poem"
@@ -830,6 +850,7 @@ export function AboutFields({
       <TextField
         field="proudOf"
         label="Something I'm proud of"
+        tag="Optional"
         value={draft.proudOf}
         onChangeText={(proudOf) => onChange({ proudOf })}
         placeholder="Making varsity, a class I loved, showing up for my little sister"
@@ -841,6 +862,7 @@ export function AboutFields({
       <TextField
         field="funFact"
         label="Fun fact about me"
+        tag="Optional"
         value={draft.funFact}
         onChangeText={(funFact) => onChange({ funFact })}
         placeholder="I bake for the bus, or I can name every World Cup winner"
@@ -936,9 +958,7 @@ export function PreferenceFields({
       </Wrap>
       {errors.schoolSizePreference ? <Error text={errors.schoolSizePreference} /> : null}
       </FieldAnchor>
-      <AppText variant="label" style={styles.section}>
-        Campus life
-      </AppText>
+      <FieldLabel label="Campus life" tag="Optional" style={styles.section} />
       <AppText variant="caption" style={styles.help}>
         Optional. Tap the vibes you want. We'll mention a match on the card.
       </AppText>
@@ -971,6 +991,7 @@ export function PreferenceFields({
       <TextField
         field="parentEmail"
         label="Parent email"
+        tag="Required to publish"
         value={draft.parentEmail}
         onChangeText={(parentEmail) => onChange({ parentEmail })}
         autoCapitalize="none"

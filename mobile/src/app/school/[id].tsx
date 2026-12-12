@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FitBars } from '../../components/FitBars';
 import { RankBadge } from '../../components/RankBadge';
-import { AppText, Button, Pill, SampleBanner, StatusPill } from '../../components/ui';
+import { AppText, Button, FieldLabel, Pill, SampleBanner, StatusPill } from '../../components/ui';
 import { offersMajor, scoreProgram } from '../../data/fitScore';
 import { formatEnrollment, formatLongDate, formatMoney, formatPercent, isoToday, isIsoDate } from '../../data/format';
 import { daysSinceContact, needsFollowUp } from '../../data/outreach';
@@ -262,8 +262,9 @@ export default function SchoolScreen() {
             </Pressable>
           ))}
         </View>
-        <AppText variant="label">Date contacted</AppText>
+        <FieldLabel label="Date contacted" tag="Optional" />
         <TextInput
+          accessibilityLabel="Date contacted, Optional"
           value={dateDraft}
           onChangeText={setDateDraft}
           onBlur={() => {
@@ -284,8 +285,9 @@ export default function SchoolScreen() {
         ) : (
           <AppText variant="caption">Opening a coach email sets this to today and marks the school Emailed.</AppText>
         )}
-        <AppText variant="label">Note</AppText>
+        <FieldLabel label="Note" tag="Optional" />
         <TextInput
+          accessibilityLabel="Note, Optional"
           value={noteDraft}
           onChangeText={setNoteDraft}
           onBlur={() => void saveNote()}

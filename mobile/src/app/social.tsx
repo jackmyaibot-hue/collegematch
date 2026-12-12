@@ -216,6 +216,7 @@ export default function SocialScreen() {
       {wantsSchool ? (
         <TextField
           label="School name"
+          tag="Optional"
           value={schoolText}
           onChangeText={setSchoolText}
           placeholder="Optional"
